@@ -208,3 +208,65 @@ def test_verifier_accepts_leaders_and_provenance_from_json_ld() -> None:
     assert res.leadership[0].name == "Abhinav Asthana"
     assert res.provenance[0].verified is True
     assert not any("Abhinav Asthana" in w for w in res.telemetry.warnings)
+
+
+def test_verifier_calibrates_confidence_below_one_without_executive_or_when_errors_occur() -> None:
+    page = clean_html(
+        "https://acme.ai",
+        (
+            "<html><body><main>"
+            "<p>Acme builds developer tools for API testing.</p>"
+            "<p>Built for engineering teams.</p>"
+            "<p>Tracy Lane, General Counsel</p>"
+            "<a href='mailto:legal@acme.ai'>legal@acme.ai</a>"
+            "<a href='https://www.linkedin.com/in/tracy-lane/'>LinkedIn</a>"
+            "</main></body></html>"
+        ),
+    )
+    draft = ExtractedIntelDraft(
+        company_name="Acme",
+        company_overview="Acme builds developer tools. It helps engineering teams.",
+        target_audience_icp="Engineering teams",
+        contact_points=[
+            ExtractedContactDraft(
+                email="legal@acme.ai",
+                label="other",
+                source_url="https://acme.ai",
+                supporting_excerpt="legal@acme.ai",
+            )
+        ],
+        leadership=[
+            ExtractedLeaderDraft(
+                name="Tracy Lane",
+                role="General Counsel",
+                linkedin_url="https://www.linkedin.com/in/tracy-lane/",
+                source_url="https://acme.ai",
+                supporting_excerpt="Tracy Lane, General Counsel",
+            )
+        ],
+        provenance=[
+            FieldProvenance(
+                field_name="company_overview",
+                value_summary="Developer tools",
+                source_url="https://acme.ai",
+                supporting_excerpt="Acme builds developer tools for API testing.",
+                verified=False,
+                verification_method="pending",
+            )
+        ],
+    )
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[page, page.model_copy(update={"url": "https://acme.ai/pricing"}), page.model_copy(update={"url": "https://acme.ai/about"})],
+        draft=draft,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=1.0),
+        errors=["Gemini 429 fallback to Groq"],
+        home_succeeded=True,
+    )
+    # Without an executive/founder and with fallback errors, confidence must NOT inflate to 1.0
+    assert res.confidence_score < 0.92
+    assert res.confidence_breakdown.completeness_score < 1.0
+    assert res.confidence_breakdown.reliability_score < 1.0

@@ -249,11 +249,24 @@ def verify_and_score(
     if target_icp and target_icp.strip():
         completeness += 0.25
     if verified_contacts:
-        completeness += 0.20
+        has_primary_contact = any(
+            c.label in ("general", "sales", "support", "press", "security")
+            for c in verified_contacts
+        )
+        completeness += 0.20 if has_primary_contact else 0.12
     if verified_leaders:
-        completeness += 0.15
+        completeness += 0.10
+        has_executive = any(
+            any(
+                kw in m.role.lower()
+                for kw in ("founder", "co-founder", "cofounder", "ceo", "chief executive", "cto", "coo", "cfo", "president")
+            )
+            for m in verified_leaders
+        )
+        if has_executive:
+            completeness += 0.10
         li_ratio = sum(1 for m in verified_leaders if m.linkedin_url) / len(verified_leaders)
-        completeness += 0.15 * li_ratio
+        completeness += 0.10 * li_ratio
     completeness = round(min(1.0, completeness), 4)
 
     if verified_provenance:
@@ -276,8 +289,9 @@ def verify_and_score(
     else:
         coverage_quality = 0.0
 
+    error_penalty = 0.05 if errors else 0.0
     reliability = round(
-        min(1.0, 0.45 * prov_ratio + 0.35 * entity_ratio + 0.20 * coverage_quality),
+        max(0.0, min(1.0, 0.45 * prov_ratio + 0.35 * entity_ratio + 0.20 * coverage_quality - error_penalty)),
         4,
     )
     final_score = round(min(1.0, max(0.0, 0.55 * completeness + 0.45 * reliability)), 4)

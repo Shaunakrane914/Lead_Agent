@@ -101,6 +101,7 @@ docker run --env-file .env -v $(pwd)/output:/app/output lead-enrichment-agent
 - `output/output.json`: Full structured `RunReport` including `run_metadata` and per-domain `CompanyIntelligence` (`provenance`, `confidence_breakdown`, `telemetry`).
 - `output/output.csv`: Flattened tabular view (one row per domain) for Excel/Sheets.
 - `output/report.html`: Self-contained HTML execution report with KPI summary and provenance details.
+- `docs/QA_REPORT.md`: Engineering QA report covering defects found during testing, root causes, regression tests, and release readiness.
 
 ---
 

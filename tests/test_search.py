@@ -128,6 +128,53 @@ def test_search_extracts_name_from_content_heading_and_filters_activity_noise(tm
     assert "Kishorkumar Patel" not in names
 
 
+def test_search_rejects_former_employee_and_non_leader_and_runs_founder_search_when_only_counsel_found(
+    tmp_path: Path,
+) -> None:
+    async def tavily_mixed(query: str) -> list[SearchSnippet]:
+        if "Tracy Lane" in query:
+            return [
+                SearchSnippet(
+                    title="https://www.linkedin.com/in/tracy-lane-5baa7023",
+                    url="https://www.linkedin.com/in/tracy-lane-5baa7023",
+                    content="# Tracy Lane\nHeadline: General Counsel at Supabase",
+                    provider="tavily",
+                )
+            ]
+        return [
+            SearchSnippet(
+                title="https://www.linkedin.com/in/paulcopplestone",
+                url="https://www.linkedin.com/in/paulcopplestone",
+                content="# Paul Copplestone\nHeadline: CEO @ supabase.com\nCurrent role: CEO & Co-Founder\n## Experience\n- CEO & Co-Founder at Supabase (Jan 2020 to present)",
+                provider="tavily",
+            ),
+            SearchSnippet(
+                title="https://www.linkedin.com/in/former-dev",
+                url="https://www.linkedin.com/in/former-dev",
+                content="# Former Dev\n## Experience\n- Software Engineer at Surge AI (Jun 2026 to present)\n- Software Engineer at Supabase (Dec 2024 to Jun 2025)",
+                provider="tavily",
+            ),
+        ]
+
+    settings = Settings(_env_file=None, tavily_api_key="t", cache_dir=tmp_path)
+    enricher = SearchEnricher(settings, tavily_caller=tavily_mixed)
+    existing = [
+        LeadershipMember(
+            name="Tracy Lane",
+            role="General Counsel",
+            linkedin_url=None,
+            source_url="https://supabase.com/contact-us",
+            discovery_method="website",
+            verified=True,
+        )
+    ]
+    res = asyncio.run(enricher.enrich_leadership("supabase.com", "Supabase", existing, max_calls=3))
+    names = [m.name for m in res.leaders]
+    assert "Tracy Lane" in names
+    assert "Paul Copplestone" in names
+    assert "Former Dev" not in names
+
+
 def test_search_falls_back_to_ddg_on_tavily_rate_limit_and_replays_cache(tmp_path: Path) -> None:
     tavily_calls = 0
     ddg_calls = 0

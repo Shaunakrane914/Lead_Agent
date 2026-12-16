@@ -91,3 +91,6 @@ def test_evaluate_results_distinguishes_accurate_vs_inaccurate_facts() -> None:
     bad_summary = evaluate_results([inaccurate], {"postman.com": gt["postman.com"]})
     assert good_summary.overall_accuracy > 0.75
     assert bad_summary.overall_accuracy < 0.35
+    assert good_summary.avg_leadership_precision == 1.0
+    assert bad_summary.avg_leadership_precision == 0.0
+    assert good_summary.total_duration_s == 1.0

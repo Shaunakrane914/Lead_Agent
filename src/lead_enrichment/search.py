@@ -80,6 +80,79 @@ GENERIC_COMPANY_TOKENS = frozenset(
 )
 
 
+EXECUTIVE_ROLE_KEYWORDS = (
+    "founder",
+    "co-founder",
+    "cofounder",
+    "ceo",
+    "chief executive",
+    "cto",
+    "coo",
+    "cfo",
+    "president",
+)
+LEADERSHIP_ACCEPT_KEYWORDS = (
+    *EXECUTIVE_ROLE_KEYWORDS,
+    "chief",
+    "vp",
+    "vice president",
+    "head",
+    "director",
+    "general counsel",
+    "partner",
+)
+NON_LEADER_ROLE_KEYWORDS = (
+    "software engineer",
+    "intern",
+    "analyst",
+    "recruiter",
+    "account executive",
+    "sales representative",
+)
+
+
+def _has_executive_leader(leaders: list[LeadershipMember]) -> bool:
+    return any(
+        any(kw in m.role.lower() for kw in EXECUTIVE_ROLE_KEYWORDS)
+        for m in leaders
+    )
+
+
+def _is_former_employment_only(
+    content: str,
+    company_tokens: list[str],
+    norm_domain: str,
+) -> bool:
+    """Detect when Experience bullets list the target company only in a past ended role."""
+    exp_match = re.split(r"##\s*experience\b", content, maxsplit=1, flags=re.IGNORECASE)
+    if len(exp_match) < 2:
+        return False
+    exp_section = re.split(r"##\s*(?:education|recent\s+activity|activity|skills)\b", exp_match[1], maxsplit=1, flags=re.IGNORECASE)[0]
+    bullets = [ln.strip() for ln in exp_section.splitlines() if ln.strip().startswith("-")]
+    if not bullets:
+        return False
+
+    target_present = False
+    target_past = False
+    other_present = False
+    for bullet in bullets:
+        low = bullet.lower()
+        matches_target = norm_domain in low or any(
+            re.search(rf"\b{re.escape(tok)}\b", low) for tok in company_tokens
+        )
+        is_present = "to present" in low or "(present" in low or " - present" in low
+        has_ended_range = bool(re.search(r"\b(?:19|20)\d{2}\s+to\s+(?:[a-z]{3}\s+)?(?:19|20)\d{2}\b", low))
+        if matches_target:
+            if is_present:
+                target_present = True
+            elif has_ended_range:
+                target_past = True
+        elif is_present:
+            other_present = True
+
+    return target_past and not target_present and other_present
+
+
 def validate_linkedin_candidate(
     snippet: SearchSnippet,
     company_name: str | None,
@@ -125,6 +198,9 @@ def validate_linkedin_candidate(
                 company_tokens.append(tok)
 
     if not any(re.search(rf"\b{re.escape(tok)}\b", haystack) for tok in company_tokens):
+        return False
+
+    if _is_former_employment_only(snippet.content, company_tokens, norm_domain):
         return False
 
     if target_person:
@@ -340,8 +416,8 @@ class SearchEnricher:
                         )
                         break
 
-        # 2. Discover leaders if none were found on the company site
-        if not updated_leaders and search_calls < max_calls:
+        # 2. Discover founders/executives if leadership is empty OR lacks executive/founder coverage
+        if (not updated_leaders or not _has_executive_leader(updated_leaders)) and search_calls < max_calls:
             query = f'"{company_label}" "{norm_domain}" founder OR CEO OR CTO site:linkedin.com/in'
             search_calls += 1
             snippets = await self._search_with_fallback(norm_domain, query, warnings)
@@ -349,10 +425,16 @@ class SearchEnricher:
                 s for s in snippets if validate_linkedin_candidate(s, company_name, norm_domain)
             ]
             all_snippets.extend(validated_snippets)
-            seen_names: set[str] = set()
+            seen_names: set[str] = {m.name.strip().lower() for m in updated_leaders}
             for snip in validated_snippets:
                 name, role = _extract_profile_name_role(snip)
                 norm_li = _normalize_linkedin_profile_url(snip.url)
+                if role:
+                    role_low = role.lower()
+                    if any(ic in role_low for ic in NON_LEADER_ROLE_KEYWORDS) and not any(
+                        lk in role_low for lk in LEADERSHIP_ACCEPT_KEYWORDS
+                    ):
+                        continue
                 if name and norm_li and name.lower() not in seen_names:
                     seen_names.add(name.lower())
                     updated_leaders.append(

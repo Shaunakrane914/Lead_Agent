@@ -1,18 +1,18 @@
 {
   "run_metadata": {
-    "generated_at": "2026-12-16T12:24:08.397529+00:00",
+    "generated_at": "2026-12-16T12:38:45.267145+00:00",
     "replay_mode": "off",
     "total_domains": 3,
     "succeeded": 3,
     "partial": 0,
     "failed": 0,
-    "total_llm_calls": 4,
+    "total_llm_calls": 3,
     "total_search_calls": 5,
-    "total_input_tokens": 21223,
-    "total_output_tokens": 2379,
-    "total_estimated_cost_usd": 0.0132788,
-    "avg_token_savings_pct": 99.12,
-    "total_duration_s": 126.616
+    "total_input_tokens": 14958,
+    "total_output_tokens": 1452,
+    "total_estimated_cost_usd": 0.0127431,
+    "avg_token_savings_pct": 99.31,
+    "total_duration_s": 141.601
   },
   "results": [
     {
@@ -20,8 +20,8 @@
       "normalized_url": "https://postman.com",
       "status": "success",
       "company_name": "Postman",
-      "company_overview": "Postman is a collaboration platform for API development that simplifies each step of building an API and streamlines collaboration. Its features enable developers and agents to design, test, mock, monitor, and secure APIs.",
-      "target_audience_icp": "Developers, platform engineering teams, and enterprises building, managing, and distributing APIs at scale",
+      "company_overview": "Postman is a collaboration platform for API development that simplifies building, testing, and managing APIs. It provides tools for API engineering, including AI-driven features, automation, and governance for developers and enterprises.",
+      "target_audience_icp": "API developers, engineering teams, and enterprises building, managing, and distributing APIs at scale.",
       "contact_points": [
         {
           "email": "info@postman.com",
@@ -34,7 +34,7 @@
           "email": "info-jp@postman.com",
           "label": "general",
           "source_url": "https://www.postman.com/company/contact-us/",
-          "supporting_excerpt": "+81-3-6843-3777 info-jp@postman.com",
+          "supporting_excerpt": "info-jp@postman.com",
           "verified": true
         }
       ],
@@ -53,24 +53,24 @@
           "role": "Founder",
           "linkedin_url": "https://www.linkedin.com/in/ankit-sobti/",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [..., {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
+          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
           "discovery_method": "tavily",
           "verified": true
         },
         {
           "name": "Abhijit Kane",
           "role": "Founder",
-          "linkedin_url": "https://www.linkedin.com/in/abhijitkane/",
+          "linkedin_url": null,
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [..., {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
-          "discovery_method": "tavily",
+          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}",
+          "discovery_method": "website",
           "verified": true
         }
       ],
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Postman is a collaboration platform for API development that simplifies each step of building an API and streamlines collaboration.",
+          "value_summary": "Postman is a collaboration platform for API development.",
           "source_url": "https://www.postman.com/",
           "supporting_excerpt": "Postman is a collaboration platform for API development. Postman's features simplify each step of building an API and streamline collaboration so you can create better APIs—faster.",
           "verified": true,
@@ -78,23 +78,23 @@
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "Developers and organizations building, managing, and distributing APIs at scale.",
-          "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "Trusted by over 50 million developers and 500,000 companies.",
+          "value_summary": "API developers, engineering teams, and enterprises.",
+          "source_url": "https://www.postman.com/pricing/",
+          "supporting_excerpt": "Clear plans for individuals, teams, and enterprises... For organizations building, managing, and distributing APIs at scale",
           "verified": true,
-          "verification_method": "exact_substring"
+          "verification_method": "token_overlap"
         },
         {
           "field_name": "contact_points",
-          "value_summary": "info@postman.com and info-jp@postman.com",
+          "value_summary": "info@postman.com, info-jp@postman.com",
           "source_url": "https://www.postman.com/company/contact-us/",
-          "supporting_excerpt": "Email info@postman.com",
+          "supporting_excerpt": "Email info@postman.com... info-jp@postman.com",
           "verified": true,
-          "verification_method": "exact_substring"
+          "verification_method": "token_overlap"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Abhinav Asthana, Ankit Sobti, and Abhijit Kane as founders.",
+          "value_summary": "Abhinav Asthana, Ankit Sobti, Abhijit Kane (Founders)",
           "source_url": "https://www.postman.com/",
           "supporting_excerpt": "\"founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
           "verified": true,
@@ -112,24 +112,16 @@
           "field_name": "leadership",
           "value_summary": "Ankit Sobti (Founder)",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [..., {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
-          "verified": true,
-          "verification_method": "search_corroborated"
-        },
-        {
-          "field_name": "leadership",
-          "value_summary": "Abhijit Kane (Founder)",
-          "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [..., {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
+          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
           "verified": true,
           "verification_method": "search_corroborated"
         }
       ],
-      "confidence_score": 1.0,
+      "confidence_score": 0.9817,
       "confidence_breakdown": {
-        "completeness_score": 1.0,
+        "completeness_score": 0.9667,
         "reliability_score": 1.0,
-        "final_score": 1.0
+        "final_score": 0.9817
       },
       "discovered_urls": [
         "https://www.postman.com/",
@@ -137,20 +129,20 @@
         "https://www.postman.com/pricing/"
       ],
       "telemetry": {
-        "duration_s": 21.032,
+        "duration_s": 24.075,
         "pages_attempted": 3,
         "pages_succeeded": 3,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 491791,
+        "raw_html_tokens": 491613,
         "cleaned_markdown_tokens": 5241,
         "token_savings_pct": 98.93,
         "llm_calls": 1,
-        "llm_provider_used": "gemini",
-        "input_tokens": 6873,
-        "output_tokens": 909,
-        "estimated_cost_usd": 0.0010509,
+        "llm_provider_used": "groq",
+        "input_tokens": 6733,
+        "output_tokens": 843,
+        "estimated_cost_usd": 0.0087584,
         "search_calls": 3,
-        "retries": 0,
+        "retries": 3,
         "budget_exhausted": false,
         "warnings": []
       },
@@ -161,33 +153,33 @@
       "normalized_url": "https://supabase.com",
       "status": "success",
       "company_name": "Supabase",
-      "company_overview": "Supabase is an open-source Postgres development platform that provides production-grade applications with features like Authentication, instant APIs, Realtime, Functions, Storage, and Vector embeddings. It allows developers to build and scale applications using a full Postgres database with integrated tools for modern web and mobile development.",
-      "target_audience_icp": "Developers and engineering teams building production-grade web and mobile applications, including SaaS companies, AI application developers, and startups looking for a scalable backend infrastructure.",
+      "company_overview": "Supabase builds an open-source Firebase alternative centered around a fully managed Postgres database. The platform provides developers with built-in authentication, instant APIs, edge functions, storage, and vector embeddings to build production-grade applications.",
+      "target_audience_icp": "Software developers, engineering teams, and open-source communities building modern web and mobile applications",
       "contact_points": [
         {
           "email": "abuse@supabase.com",
-          "label": "other",
+          "label": "security",
           "source_url": "https://supabase.com/contact-us",
           "supporting_excerpt": "abuse@supabase.com",
           "verified": true
         },
         {
           "email": "help-events@supabase.com",
-          "label": "other",
+          "label": "support",
           "source_url": "https://supabase.com/contact-us",
           "supporting_excerpt": "help-events@supabase.com",
           "verified": true
         },
         {
           "email": "legal@supabase.com",
-          "label": "other",
+          "label": "security",
           "source_url": "https://supabase.com/contact-us",
           "supporting_excerpt": "legal@supabase.com",
           "verified": true
         },
         {
           "email": "privacy@supabase.com",
-          "label": "other",
+          "label": "press",
           "source_url": "https://supabase.com/contact-us",
           "supporting_excerpt": "privacy@supabase.com",
           "verified": true
@@ -202,11 +194,20 @@
       ],
       "leadership": [
         {
-          "name": "Tracy Lane",
-          "role": "General Counsel",
-          "linkedin_url": "https://www.linkedin.com/in/tracy-lane-5baa7023/",
-          "source_url": "https://supabase.com/contact-us",
-          "supporting_excerpt": "Tracy Lane, General Counsel of Supabase, Inc., serves in that role.",
+          "name": "Paul Copplestone",
+          "role": "CEO & Co-Founder",
+          "linkedin_url": "https://www.linkedin.com/in/paulcopplestone/",
+          "source_url": "https://www.linkedin.com/in/paulcopplestone",
+          "supporting_excerpt": "# Paul Copplestone\nHeadline: CEO @ supabase.com. Go to supabase.com/careers for employment/recruiting.\nCurrent role: CEO & Co-Founder\nSeniority: C-Level, General Management\nLocation: United States\nExperience: 10 years 5 months\nLinkedIn:  · 37,582 followers\nDescription: Web:  Twitter:\n## Experience\n- CEO & Co-Founder at Supabase (Jan 2020 to present)\n- CTO & Co-Founder at Nimbus For Work (Mar 2018 to Dec 2019)\n- CTO & Co-Founder at ServisHero (Feb 2015 to Feb 2017) [...] \n## Recent Activity\n- Reposted: Garry Tan , President & CEO of Y Combinator , is coming to Supabase Select 2026 for a fireside chat with Paul Copplestone . 🎉 We'd love to...\n- Reposted: One year at Supabase - still the best career decision I've ever made ✨ I get to work with so many smart and incredible people every day in...\n- Shared: Supabase is now available on Perplexity Computer 🤖. From a Perplexity chat you can query your production data, look up users, and do... [...] \n- Shared: Announcing Supabase Select, hosted at YC on 2nd October. Last year's speakers included Patrick Collison (CEO, Stripe), Dylan Field (CEO,...\n- Reposted: Supabase (YC S20) is one of the fastest-growing developer platforms in the world, with more than 10 million developers using it. As AI...\n- Shared: Today we shipped a one-click Grafana x Supabase integration available on every plan, including the free plan Supabase teamed up with...\n- Replied To A Comment:  this does the heavy lifting",
+          "discovery_method": "tavily",
+          "verified": true
+        },
+        {
+          "name": "Ant Wilson",
+          "role": "Co-Founder & CTO",
+          "linkedin_url": "https://www.linkedin.com/in/ant-wilson-46179937/",
+          "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
+          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School",
           "discovery_method": "tavily",
           "verified": true
         }
@@ -214,85 +215,81 @@
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Supabase is an open-source Postgres development platform providing Auth, APIs, Realtime, Functions, Storage, and Vector embeddings.",
+          "value_summary": "Supabase builds an open-source Firebase alternative centered around a fully managed Postgres database.",
           "source_url": "https://supabase.com/",
-          "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings.",
+          "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
           "verified": true,
           "verification_method": "exact_substring"
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "Developers and engineering teams building production-grade applications, SaaS, and AI apps.",
-          "source_url": "https://supabase.com/pricing",
-          "supporting_excerpt": "For production applications with the power to scale.",
-          "verified": true,
-          "verification_method": "exact_substring"
-        },
-        {
-          "field_name": "contact_points",
-          "value_summary": "Public emails for abuse, events, legal, privacy, and security.",
-          "source_url": "https://supabase.com/contact-us",
-          "supporting_excerpt": "abuse@supabase.com, help-events@supabase.com, legal@supabase.com, privacy@supabase.com, security@supabase.com",
-          "verified": true,
-          "verification_method": "token_overlap"
-        },
-        {
-          "field_name": "leadership",
-          "value_summary": "Tracy Lane is the General Counsel.",
-          "source_url": "https://supabase.com/contact-us",
-          "supporting_excerpt": "Tracy Lane, General Counsel of Supabase, Inc.",
+          "value_summary": "Software developers, engineering teams, and open-source communities building modern web and mobile applications",
+          "source_url": "https://supabase.com/company",
+          "supporting_excerpt": "Join one of the world's fastest growing open source communities.",
           "verified": true,
           "verification_method": "exact_substring"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Tracy Lane (General Counsel)",
-          "source_url": "https://supabase.com/contact-us",
-          "supporting_excerpt": "Tracy Lane, General Counsel of Supabase, Inc., serves in that role.",
+          "value_summary": "Paul Copplestone (CEO & Co-Founder)",
+          "source_url": "https://www.linkedin.com/in/paulcopplestone",
+          "supporting_excerpt": "# Paul Copplestone\nHeadline: CEO @ supabase.com. Go to supabase.com/careers for employment/recruiting.\nCurrent role: CEO & Co-Founder\nSeniority: C-Level, General Management\nLocation: United States\nExperience: 10 years 5 months\nLinkedIn:  · 37,582 followers\nDescription: Web:  Twitter:\n## Experience\n- CEO & Co-Founder at Supabase (Jan 2020 to present)\n- CTO & Co-Founder at Nimbus For Work (Mar 2018 to Dec 2019)\n- CTO & Co-Founder at ServisHero (Feb 2015 to Feb 2017) [...] \n## Recent Activity\n- Reposted: Garry Tan , President & CEO of Y Combinator , is coming to Supabase Select 2026 for a fireside chat with Paul Copplestone . 🎉 We'd love to...\n- Reposted: One year at Supabase - still the best career decision I've ever made ✨ I get to work with so many smart and incredible people every day in...\n- Shared: Supabase is now available on Perplexity Computer 🤖. From a Perplexity chat you can query your production data, look up users, and do... [...] \n- Shared: Announcing Supabase Select, hosted at YC on 2nd October. Last year's speakers included Patrick Collison (CEO, Stripe), Dylan Field (CEO,...\n- Reposted: Supabase (YC S20) is one of the fastest-growing developer platforms in the world, with more than 10 million developers using it. As AI...\n- Shared: Today we shipped a one-click Grafana x Supabase integration available on every plan, including the free plan Supabase teamed up with...\n- Replied To A Comment:  this does the heavy lifting",
+          "verified": true,
+          "verification_method": "search_corroborated"
+        },
+        {
+          "field_name": "leadership",
+          "value_summary": "Ant Wilson (Co-Founder & CTO)",
+          "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
+          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School",
           "verified": true,
           "verification_method": "search_corroborated"
         }
       ],
-      "confidence_score": 1.0,
+      "confidence_score": 0.9539,
       "confidence_breakdown": {
         "completeness_score": 1.0,
-        "reliability_score": 1.0,
-        "final_score": 1.0
+        "reliability_score": 0.8975,
+        "final_score": 0.9539
       },
       "discovered_urls": [
         "https://supabase.com/",
         "https://supabase.com/company",
         "https://supabase.com/pricing",
         "https://supabase.com/contact-us",
-        "https://supabase.com/contact/sales"
+        "https://supabase.com/contact/sales",
+        "https://supabase.com/careers"
       ],
       "telemetry": {
-        "duration_s": 36.113,
-        "pages_attempted": 5,
-        "pages_succeeded": 5,
+        "duration_s": 60.607,
+        "pages_attempted": 6,
+        "pages_succeeded": 6,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 313504,
-        "cleaned_markdown_tokens": 4444,
-        "token_savings_pct": 98.58,
-        "llm_calls": 2,
-        "llm_provider_used": "groq",
-        "input_tokens": 11780,
-        "output_tokens": 1166,
-        "estimated_cost_usd": 0.0089559,
+        "raw_html_tokens": 705801,
+        "cleaned_markdown_tokens": 5941,
+        "token_savings_pct": 99.16,
+        "llm_calls": 1,
+        "llm_provider_used": "gemini",
+        "input_tokens": 5655,
+        "output_tokens": 298,
+        "estimated_cost_usd": 0.0006847,
         "search_calls": 1,
-        "retries": 3,
+        "retries": 0,
         "budget_exhausted": false,
         "warnings": []
       },
-      "errors": []
+      "errors": [
+        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h22m17.912592957s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69737s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h22m17.426346039s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69737s'}]}} | groq: TimeoutError",
+        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m37.336822429s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69697s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m36.845379493s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69696s'}]}}"
+      ]
     },
     {
       "domain": "vapi.ai",
       "normalized_url": "https://vapi.ai",
       "status": "success",
       "company_name": "Vapi",
-      "company_overview": "Vapi is a unified platform that allows developers to build, deploy, and improve advanced voice AI agents. It provides enterprise-grade infrastructure, orchestration, and real-time monitoring to handle high-volume voice interactions with low latency.",
-      "target_audience_icp": "Developers, platform engineering teams, and enterprise organizations (including Fortune 100 companies) looking to deploy scalable voice AI agents for customer support, sales, or other use cases.",
+      "company_overview": "Vapi is a unified platform that allows developers to build, deploy, and improve voice AI agents with enterprise-grade infrastructure. It provides orchestration, real-time monitoring, and API-native tools to handle millions of calls with sub-500ms latency.",
+      "target_audience_icp": "Developers, builders, and enterprise teams (including Fortune 100 companies) looking to deploy scalable voice AI agents for customer support, sales, or other use cases.",
       "contact_points": [],
       "leadership": [
         {
@@ -312,21 +309,12 @@
           "supporting_excerpt": "# Jordan D\nHeadline: Co-Founder @ Superpowered (YC W21)\nCurrent role: Founder, CEO\nSeniority: Founder, General Management\nLocation: San Francisco, California, United States\nExperience: 6 years 7 months\nLinkedIn:  · 33,396 followers\nDescription: I’m Jordan and I’m one of the cofounders of Vapi ⚡️ [...] \n\n## Experience\n- Founder, CEO at Vapi (Aug 2023 to present)\n- Founder, CEO at Superpowered (YC W21) (Dec 2020 to Dec 2023)\n- Software Engineer Intern at Wealthsimple (Sep 2019 to Dec 2019)\n- Software Engineer Intern at Asana (Jan 2019 to Apr 2019)\n- Software Engineer Intern at Shopify (Aug 2018 to Dec 2018)\n## Education\n- Y Combinator, W21 Batch\n- University of Waterloo, Software Engineering, Computer Software Engineering [...] \n## Recent Activity\n- . Shared: Huge quarter for Vapi , and we're just getting started 🚀 Just wrapped a massive Q2 at Vapi , with our top rep alone having closed $5.6M...\n- . Reposted: I’m thrilled to share that I’ve joined Vapi as Chief Financial Officer. After stepping back to focus on my family and reflect on what I...\n- . Shared: Nikhil and I used to make every decision together. In retrospect, I believe that was holding the company back. As you grow, not every...",
           "discovery_method": "tavily",
           "verified": true
-        },
-        {
-          "name": "Ryan Mcwhorter",
-          "role": "Software Engineer at Surge AI",
-          "linkedin_url": "https://www.linkedin.com/in/ryan-mcwhorter/",
-          "source_url": "https://www.linkedin.com/in/ryan-mcwhorter",
-          "supporting_excerpt": "# Ryan Mcwhorter\n## Experience\n- Software Engineer at Surge AI (Jun 2026 to present)\n- Founder at Kuren (Jun 2025 to Mar 2026)\n- Software Engineer at Vapi (Dec 2024 to Jun 2025)\n- Founding Software Engineer at SuperFocus (Apr 2023 to Nov 2024)\n- Quantitative Software Developer at Rubicon Finance (Jan 2022 to Apr 2023) [...] \n## Recent Activity\n- Ryan Mcwhorter Reposted: We’re witnessing the biggest change in how we interact with technology since the GUI. I’m Jordan, CEO at Vapi —and I’m a tech optimist who...\n- Ryan Mcwhorter Commented On A Post: Exciting times!\n- Ryan Mcwhorter Liked: We just launched the Voice Agent Build Challenge - $20K in prizes and 100,000 Vapi minutes up for grabs. Build something creative. A voice...",
-          "discovery_method": "tavily",
-          "verified": true
         }
       ],
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Vapi builds a platform for voice AI agents with enterprise features.",
+          "value_summary": "Vapi is a platform for building and deploying voice AI agents with enterprise features.",
           "source_url": "https://vapi.ai/",
           "supporting_excerpt": "One platform for all your voice agents. Orchestration, real-time monitoring, and enterprise-grade configurability built for scale.",
           "verified": true,
@@ -334,7 +322,7 @@
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "Targeting developers and enterprise teams.",
+          "value_summary": "Developers and enterprise teams.",
           "source_url": "https://vapi.ai/",
           "supporting_excerpt": "Voice agents for builders... Built for Enterprises... Everything a Fortune 100 needs to deploy at scale",
           "verified": true,
@@ -355,21 +343,13 @@
           "supporting_excerpt": "# Jordan D\nHeadline: Co-Founder @ Superpowered (YC W21)\nCurrent role: Founder, CEO\nSeniority: Founder, General Management\nLocation: San Francisco, California, United States\nExperience: 6 years 7 months\nLinkedIn:  · 33,396 followers\nDescription: I’m Jordan and I’m one of the cofounders of Vapi ⚡️ [...] \n\n## Experience\n- Founder, CEO at Vapi (Aug 2023 to present)\n- Founder, CEO at Superpowered (YC W21) (Dec 2020 to Dec 2023)\n- Software Engineer Intern at Wealthsimple (Sep 2019 to Dec 2019)\n- Software Engineer Intern at Asana (Jan 2019 to Apr 2019)\n- Software Engineer Intern at Shopify (Aug 2018 to Dec 2018)\n## Education\n- Y Combinator, W21 Batch\n- University of Waterloo, Software Engineering, Computer Software Engineering [...] \n## Recent Activity\n- . Shared: Huge quarter for Vapi , and we're just getting started 🚀 Just wrapped a massive Q2 at Vapi , with our top rep alone having closed $5.6M...\n- . Reposted: I’m thrilled to share that I’ve joined Vapi as Chief Financial Officer. After stepping back to focus on my family and reflect on what I...\n- . Shared: Nikhil and I used to make every decision together. In retrospect, I believe that was holding the company back. As you grow, not every...",
           "verified": true,
           "verification_method": "search_corroborated"
-        },
-        {
-          "field_name": "leadership",
-          "value_summary": "Ryan Mcwhorter (Software Engineer at Surge AI)",
-          "source_url": "https://www.linkedin.com/in/ryan-mcwhorter",
-          "supporting_excerpt": "# Ryan Mcwhorter\n## Experience\n- Software Engineer at Surge AI (Jun 2026 to present)\n- Founder at Kuren (Jun 2025 to Mar 2026)\n- Software Engineer at Vapi (Dec 2024 to Jun 2025)\n- Founding Software Engineer at SuperFocus (Apr 2023 to Nov 2024)\n- Quantitative Software Developer at Rubicon Finance (Jan 2022 to Apr 2023) [...] \n## Recent Activity\n- Ryan Mcwhorter Reposted: We’re witnessing the biggest change in how we interact with technology since the GUI. I’m Jordan, CEO at Vapi —and I’m a tech optimist who...\n- Ryan Mcwhorter Commented On A Post: Exciting times!\n- Ryan Mcwhorter Liked: We just launched the Voice Agent Build Challenge - $20K in prizes and 100,000 Vapi minutes up for grabs. Build something creative. A voice...",
-          "verified": true,
-          "verification_method": "search_corroborated"
         }
       ],
-      "confidence_score": 0.8664,
+      "confidence_score": 0.8439,
       "confidence_breakdown": {
         "completeness_score": 0.8,
-        "reliability_score": 0.9475,
-        "final_score": 0.8664
+        "reliability_score": 0.8975,
+        "final_score": 0.8439
       },
       "discovered_urls": [
         "https://vapi.ai/",
@@ -378,25 +358,25 @@
         "https://vapi.ai/careers"
       ],
       "telemetry": {
-        "duration_s": 69.471,
+        "duration_s": 56.919,
         "pages_attempted": 4,
         "pages_succeeded": 4,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 1364371,
+        "raw_html_tokens": 1364995,
         "cleaned_markdown_tokens": 2110,
         "token_savings_pct": 99.85,
         "llm_calls": 1,
         "llm_provider_used": "groq",
         "input_tokens": 2570,
-        "output_tokens": 304,
-        "estimated_cost_usd": 0.003272,
+        "output_tokens": 311,
+        "estimated_cost_usd": 0.0033,
         "search_calls": 1,
         "retries": 3,
         "budget_exhausted": false,
         "warnings": []
       },
       "errors": [
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h36m29.848883586s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '70589s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h36m29.126254084s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '70589s'}]}} | groq: TimeoutError"
+        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m17.016766598s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69677s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m16.522708897s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69676s'}]}}"
       ]
     }
   ]

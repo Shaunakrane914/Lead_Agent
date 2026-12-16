@@ -259,9 +259,14 @@ def build_enrichment_graph(
             if next_urls:
                 return "select_next_pages_and_crawl"
 
+        has_exec = bool(draft and draft.leadership) and any(
+            any(k in m.role.lower() for k in ("founder", "ceo", "chief executive", "cto", "president"))
+            for m in draft.leadership
+        )
         needs_search = (
             draft is None
             or not draft.leadership
+            or not has_exec
             or any(not m.linkedin_url for m in draft.leadership)
         )
         if (
@@ -396,9 +401,14 @@ def build_enrichment_graph(
             if unvisited_for_missing:
                 budget_exhausted = True
 
+        has_exec = bool(draft and draft.leadership) and any(
+            any(k in m.role.lower() for k in ("founder", "ceo", "chief executive", "cto", "president"))
+            for m in draft.leadership
+        )
         needs_search = (
             draft is None
             or not draft.leadership
+            or not has_exec
             or any(not m.linkedin_url for m in draft.leadership)
         )
         if (

@@ -3,24 +3,27 @@
     "company_name": "Postman",
     "overview_keywords": ["api", "platform", "build", "test", "collaboration"],
     "icp_keywords": ["developer", "engineering", "qa", "api"],
-    "known_leaders": ["Abhinav Asthana"],
+    "known_leaders": ["Abhinav Asthana", "Ankit Sobti", "Abhijit Kane"],
     "expected_email_domains": ["postman.com"],
+    "reference_sources": ["https://www.postman.com/", "https://www.postman.com/company/contact-us/"],
     "mandatory_target": true
   },
   "supabase.com": {
     "company_name": "Supabase",
     "overview_keywords": ["postgres", "database", "open source", "backend"],
     "icp_keywords": ["developer", "startup", "application", "engineering"],
-    "known_leaders": ["Paul Copplestone"],
+    "known_leaders": ["Paul Copplestone", "Ant Wilson"],
     "expected_email_domains": ["supabase.io", "supabase.com"],
+    "reference_sources": ["https://supabase.com/company", "https://supabase.com/contact-us"],
     "mandatory_target": true
   },
   "vapi.ai": {
     "company_name": "Vapi",
     "overview_keywords": ["voice", "ai", "agent", "api", "call"],
     "icp_keywords": ["developer", "enterprise", "voice", "engineering"],
-    "known_leaders": ["Jordan Dearsley"],
+    "known_leaders": ["Jordan Dearsley", "Nikhil Gupta"],
     "expected_email_domains": ["vapi.ai"],
+    "reference_sources": ["https://vapi.ai/", "https://www.linkedin.com/in/jordandearsley/"],
     "mandatory_target": true
   },
   "stripe.com": {
