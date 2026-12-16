@@ -1,0 +1,11 @@
+{
+  "url": "https://postman.com/company",
+  "final_url": "https://postman.com/company",
+  "status_code": 200,
+  "html": "<html><body><main><p>Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane.</p></main></body></html>",
+  "error_type": null,
+  "error_message": null,
+  "from_cache": false,
+  "retries": 0,
+  "fetched_at": "2026-12-16T09:52:07.133362+00:00"
+}

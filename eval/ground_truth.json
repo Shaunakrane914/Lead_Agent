@@ -1,0 +1,66 @@
+{
+  "postman.com": {
+    "company_name": "Postman",
+    "overview_keywords": ["api", "platform", "build", "test", "collaboration"],
+    "icp_keywords": ["developer", "engineering", "qa", "api"],
+    "known_leaders": ["Abhinav Asthana"],
+    "expected_email_domains": ["postman.com"],
+    "mandatory_target": true
+  },
+  "supabase.com": {
+    "company_name": "Supabase",
+    "overview_keywords": ["postgres", "database", "open source", "backend"],
+    "icp_keywords": ["developer", "startup", "application", "engineering"],
+    "known_leaders": ["Paul Copplestone"],
+    "expected_email_domains": ["supabase.io", "supabase.com"],
+    "mandatory_target": true
+  },
+  "vapi.ai": {
+    "company_name": "Vapi",
+    "overview_keywords": ["voice", "ai", "agent", "api", "call"],
+    "icp_keywords": ["developer", "enterprise", "voice", "engineering"],
+    "known_leaders": ["Jordan Dearsley"],
+    "expected_email_domains": ["vapi.ai"],
+    "mandatory_target": true
+  },
+  "stripe.com": {
+    "company_name": "Stripe",
+    "overview_keywords": ["payment", "financial", "infrastructure", "api"],
+    "icp_keywords": ["business", "developer", "internet", "enterprise"],
+    "known_leaders": ["Patrick Collison"],
+    "expected_email_domains": ["stripe.com"],
+    "mandatory_target": false
+  },
+  "linear.app": {
+    "company_name": "Linear",
+    "overview_keywords": ["issue", "product", "software", "planning", "project"],
+    "icp_keywords": ["software", "product", "engineering", "team"],
+    "known_leaders": ["Karri Saarinen"],
+    "expected_email_domains": ["linear.app"],
+    "mandatory_target": false
+  },
+  "vercel.com": {
+    "company_name": "Vercel",
+    "overview_keywords": ["frontend", "cloud", "deploy", "web", "next.js"],
+    "icp_keywords": ["developer", "frontend", "web", "team"],
+    "known_leaders": ["Guillermo Rauch"],
+    "expected_email_domains": ["vercel.com"],
+    "mandatory_target": false
+  },
+  "cloudflare.com": {
+    "company_name": "Cloudflare",
+    "overview_keywords": ["security", "network", "cdn", "performance", "internet"],
+    "icp_keywords": ["business", "developer", "enterprise", "website"],
+    "known_leaders": ["Matthew Prince"],
+    "expected_email_domains": ["cloudflare.com"],
+    "mandatory_target": false
+  },
+  "sentry.io": {
+    "company_name": "Sentry",
+    "overview_keywords": ["error", "monitoring", "performance", "debug", "application"],
+    "icp_keywords": ["developer", "engineering", "software", "team"],
+    "known_leaders": ["David Cramer"],
+    "expected_email_domains": ["sentry.io"],
+    "mandatory_target": false
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "draft": {
+    "company_name": "Vapi",
+    "company_overview": "Vapi is a developer platform for building and deploying voice AI agents over phone and web calls. Voice teams integrate custom models and telephony APIs.",
+    "target_audience_icp": "AI developers, voice engineers, and enterprise call-automation teams",
+    "contact_points": [
+      {
+        "email": "support@vapi.ai",
+        "label": "support",
+        "source_url": "https://vapi.ai/contact",
+        "supporting_excerpt": "support@vapi.ai"
+      }
+    ],
+    "leadership": [
+      {
+        "name": "Jordan Dearsley",
+        "role": "CEO",
+        "linkedin_url": null,
+        "source_url": "https://vapi.ai/about",
+        "supporting_excerpt": "Founded by Jordan Dearsley (CEO)"
+      }
+    ],
+    "provenance": [
+      {
+        "field_name": "company_overview",
+        "value_summary": "Voice AI platform",
+        "source_url": "https://vapi.ai",
+        "supporting_excerpt": "Vapi is a developer platform for building, testing, and deploying low-latency voice AI agents over phone and web calls.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "target_audience_icp",
+        "value_summary": "Voice engineers",
+        "source_url": "https://vapi.ai/pricing",
+        "supporting_excerpt": "Designed for AI developers, voice engineers, and enterprise call-automation teams.",
+        "verified": false,
+        "verification_method": "pending"
+      }
+    ]
+  },
+  "metrics": {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "input_tokens": 350,
+    "output_tokens": 140,
+    "estimated_cost_usd": 0.000455,
+    "retries": 0,
+    "from_cache": false
+  }
+}

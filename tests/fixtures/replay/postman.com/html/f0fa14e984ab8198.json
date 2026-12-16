@@ -1,0 +1,11 @@
+{
+  "url": "https://postman.com/pricing",
+  "final_url": "https://postman.com/pricing",
+  "status_code": 200,
+  "html": "<html><body><main><p>Postman serves developers, QA engineers, and enterprise API teams worldwide.</p></main></body></html>",
+  "error_type": null,
+  "error_message": null,
+  "from_cache": false,
+  "retries": 0,
+  "fetched_at": "2026-12-16T09:52:07.134125+00:00"
+}

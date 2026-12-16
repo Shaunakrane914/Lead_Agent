@@ -1,0 +1,11 @@
+{
+  "url": "https://postman.com",
+  "final_url": "https://postman.com",
+  "status_code": 200,
+  "html": "<html><head><title>Postman API Platform</title></head><body><a href=\"/company\">Company</a><a href=\"/pricing\">Pricing</a><a href=\"/contact\">Contact</a><main><h1>Postman</h1><p>Postman is the world leading API platform for building, testing, and documenting APIs. Engineering teams collaborate across the full API lifecycle.</p></main></body></html>",
+  "error_type": null,
+  "error_message": null,
+  "from_cache": false,
+  "retries": 0,
+  "fetched_at": "2026-12-16T09:52:07.124132+00:00"
+}

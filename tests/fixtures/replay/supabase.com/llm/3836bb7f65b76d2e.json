@@ -1,0 +1,51 @@
+{
+  "draft": {
+    "company_name": "Supabase",
+    "company_overview": "Supabase is an open source Postgres development platform with auth and instant APIs. Teams build scalable backend applications rapidly.",
+    "target_audience_icp": "Application developers, startups, and engineering teams",
+    "contact_points": [
+      {
+        "email": "support@supabase.io",
+        "label": "support",
+        "source_url": "https://supabase.com/contact",
+        "supporting_excerpt": "support@supabase.io"
+      }
+    ],
+    "leadership": [
+      {
+        "name": "Paul Copplestone",
+        "role": "CEO & Co-Founder",
+        "linkedin_url": null,
+        "source_url": "https://supabase.com/company",
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder)"
+      }
+    ],
+    "provenance": [
+      {
+        "field_name": "company_overview",
+        "value_summary": "Postgres platform",
+        "source_url": "https://supabase.com",
+        "supporting_excerpt": "Supabase is an open source Postgres development platform with authentication, instant APIs, and realtime subscriptions.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "target_audience_icp",
+        "value_summary": "App developers",
+        "source_url": "https://supabase.com/pricing",
+        "supporting_excerpt": "Built for application developers, startups, and engineering teams building Postgres apps.",
+        "verified": false,
+        "verification_method": "pending"
+      }
+    ]
+  },
+  "metrics": {
+    "provider": "gemini",
+    "model": "gemini-2.5-flash",
+    "input_tokens": 350,
+    "output_tokens": 140,
+    "estimated_cost_usd": 0.000455,
+    "retries": 0,
+    "from_cache": false
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "url": "https://supabase.com/company",
+  "final_url": "https://supabase.com/company",
+  "status_code": 200,
+  "html": "<html><body><main><p>Led by Paul Copplestone (CEO & Co-Founder) and Ant Wilson (CTO & Co-Founder).</p></main></body></html>",
+  "error_type": null,
+  "error_message": null,
+  "from_cache": false,
+  "retries": 0,
+  "fetched_at": "2026-12-16T09:52:07.134822+00:00"
+}

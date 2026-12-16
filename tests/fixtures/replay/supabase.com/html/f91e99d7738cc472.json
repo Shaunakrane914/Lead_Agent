@@ -1,0 +1,11 @@
+{
+  "url": "https://supabase.com/pricing",
+  "final_url": "https://supabase.com/pricing",
+  "status_code": 200,
+  "html": "<html><body><main><p>Built for application developers, startups, and engineering teams building Postgres apps.</p></main></body></html>",
+  "error_type": null,
+  "error_message": null,
+  "from_cache": false,
+  "retries": 0,
+  "fetched_at": "2026-12-16T09:52:07.135634+00:00"
+}
