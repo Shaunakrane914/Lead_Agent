@@ -1,0 +1,410 @@
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import re
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Literal
+from urllib.parse import urlparse, urlunparse
+
+import httpx
+from pydantic import BaseModel, Field
+
+from lead_enrichment.config import ReplayMode, Settings, normalize_domain
+from lead_enrichment.models import LeadershipMember
+
+if TYPE_CHECKING:
+    from lead_enrichment.llm import LLMCallMetrics, LLMClient
+
+
+class SearchSnippet(BaseModel):
+    """Normalized web search result item."""
+
+    title: str = ""
+    url: str = ""
+    content: str = ""
+    provider: Literal["tavily", "duckduckgo"] = "tavily"
+
+
+class SearchEnrichmentResult(BaseModel):
+    """Structured output returned by search enrichment nodes."""
+
+    leaders: list[LeadershipMember] = Field(default_factory=list)
+    fallback_company_name: str | None = None
+    fallback_overview: str | None = None
+    fallback_icp: str | None = None
+    snippets: list[SearchSnippet] = Field(default_factory=list)
+    search_calls: int = 0
+    llm_metrics: list[Any] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+SearchCaller = Callable[[str], Awaitable[list[SearchSnippet]]]
+
+
+def _normalize_linkedin_profile_url(raw_url: str) -> str | None:
+    parsed = urlparse(raw_url.strip())
+    if "linkedin.com" not in parsed.netloc.lower():
+        return None
+    if "/in/" not in parsed.path.lower():
+        return None
+    path = parsed.path if parsed.path.endswith("/") else f"{parsed.path}/"
+    return urlunparse(("https", "www.linkedin.com", path, "", "", ""))
+
+
+def validate_linkedin_candidate(
+    snippet: SearchSnippet,
+    company_name: str | None,
+    domain: str,
+    target_person: str | None = None,
+) -> bool:
+    """Validate that a LinkedIn result is a /in/ profile corroborating company and person."""
+    if _normalize_linkedin_profile_url(snippet.url) is None:
+        return False
+
+    haystack = f"{snippet.title} {snippet.content} {snippet.url}".lower()
+    norm_domain = normalize_domain(domain)
+    domain_stem = norm_domain.split(".")[0] if norm_domain else ""
+
+    company_tokens: list[str] = []
+    if domain_stem and len(domain_stem) >= 2:
+        company_tokens.append(domain_stem)
+    if company_name:
+        cleaned_co = re.sub(r"[^a-z0-9\s]", " ", company_name.lower()).strip()
+        if cleaned_co:
+            company_tokens.append(cleaned_co)
+            company_tokens.extend(t for t in cleaned_co.split() if len(t) >= 3)
+
+    if not any(tok in haystack for tok in company_tokens):
+        return False
+
+    if target_person:
+        person_tokens = [
+            tok for tok in re.sub(r"[^a-z0-9\s]", " ", target_person.lower()).split() if len(tok) >= 2
+        ]
+        if person_tokens and not all(tok in haystack for tok in person_tokens):
+            return False
+
+    return True
+
+
+def parse_linkedin_title(title: str) -> tuple[str | None, str | None]:
+    """Parse common LinkedIn search title formats into (name, role)."""
+    cleaned = re.sub(r"\s*\|\s*LinkedIn\s*$", "", title, flags=re.IGNORECASE).strip()
+    if not cleaned:
+        return None, None
+    parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", cleaned) if p.strip()]
+    name = parts[0] if parts else None
+    role = parts[1] if len(parts) >= 2 else None
+    if name and len(name.split()) > 5:
+        return None, None
+    return name, role
+
+
+class SearchEnricher:
+    """Tavily-primary search enricher with DuckDuckGo fallback and offline cache."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        llm_client: LLMClient | None = None,
+        tavily_caller: SearchCaller | None = None,
+        ddg_caller: SearchCaller | None = None,
+    ) -> None:
+        self.settings = settings
+        self.llm_client = llm_client
+        self._tavily_caller = tavily_caller
+        self._ddg_caller = ddg_caller
+
+    def _cache_path(self, domain: str, query: str) -> Path:
+        norm_domain = normalize_domain(domain)
+        digest = hashlib.sha256(query.encode("utf-8")).hexdigest()[:16]
+        return self.settings.cache_dir / norm_domain / "search" / f"{digest}.json"
+
+    async def _call_tavily(self, query: str) -> list[SearchSnippet]:
+        if self._tavily_caller is not None:
+            return await self._tavily_caller(query)
+        if not self.settings.tavily_api_key:
+            raise RuntimeError("TAVILY_API_KEY is not configured")
+
+        async with httpx.AsyncClient(timeout=self.settings.request_timeout_s) as client:
+            resp = await client.post(
+                "https://api.tavily.com/search",
+                json={
+                    "api_key": self.settings.tavily_api_key,
+                    "query": query,
+                    "search_depth": "basic",
+                    "max_results": 5,
+                },
+            )
+            if resp.status_code in (429, 500, 502, 503, 504):
+                raise RuntimeError(f"Tavily HTTP {resp.status_code}")
+            resp.raise_for_status()
+            data = resp.json()
+
+        results: list[SearchSnippet] = []
+        for item in data.get("results", []):
+            results.append(
+                SearchSnippet(
+                    title=str(item.get("title", "")),
+                    url=str(item.get("url", "")),
+                    content=str(item.get("content", "")),
+                    provider="tavily",
+                )
+            )
+        return results
+
+    async def _call_ddg(self, query: str) -> list[SearchSnippet]:
+        if self._ddg_caller is not None:
+            return await self._ddg_caller(query)
+
+        def _sync_ddg() -> list[SearchSnippet]:
+            from duckduckgo_search import DDGS
+
+            out: list[SearchSnippet] = []
+            with DDGS() as ddgs:
+                for item in ddgs.text(query, max_results=5):
+                    out.append(
+                        SearchSnippet(
+                            title=str(item.get("title", "")),
+                            url=str(item.get("href", item.get("url", ""))),
+                            content=str(item.get("body", item.get("snippet", ""))),
+                            provider="duckduckgo",
+                        )
+                    )
+            return out
+
+        return await asyncio.to_thread(_sync_ddg)
+
+    async def _search_with_fallback(
+        self,
+        domain: str,
+        query: str,
+        warnings: list[str],
+    ) -> list[SearchSnippet]:
+        cache_path = self._cache_path(domain, query)
+        if self.settings.replay_mode == ReplayMode.FULL:
+            if not cache_path.exists():
+                warnings.append(f"Offline search cache miss for query: {query[:60]}")
+                return []
+            raw = cache_path.read_text(encoding="utf-8")
+            import json
+
+            return [SearchSnippet.model_validate(item) for item in json.loads(raw)]
+
+        snippets: list[SearchSnippet] = []
+        tavily_configured = self._tavily_caller is not None or bool(self.settings.tavily_api_key)
+        if tavily_configured:
+            try:
+                snippets = await self._call_tavily(query)
+            except Exception as exc:
+                warnings.append(f"Tavily failed ({exc}); checking DuckDuckGo fallback")
+                if self.settings.enable_search_fallback:
+                    try:
+                        snippets = await self._call_ddg(query)
+                        warnings.append("Used DuckDuckGo fallback after Tavily failure")
+                    except Exception as ddg_exc:
+                        warnings.append(f"DuckDuckGo fallback failed: {ddg_exc}")
+        elif self.settings.enable_search_fallback:
+            try:
+                snippets = await self._call_ddg(query)
+                warnings.append("TAVILY_API_KEY unset; used DuckDuckGo fallback")
+            except Exception as ddg_exc:
+                warnings.append(f"DuckDuckGo search failed: {ddg_exc}")
+        else:
+            warnings.append("Search disabled/unconfigured (no TAVILY_API_KEY)")
+
+        if self.settings.save_cache and snippets:
+            import json
+
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(
+                json.dumps([s.model_dump() for s in snippets], indent=2),
+                encoding="utf-8",
+            )
+        return snippets
+
+    async def enrich_leadership(
+        self,
+        domain: str,
+        company_name: str | None,
+        existing_leaders: list[LeadershipMember],
+        max_calls: int,
+    ) -> SearchEnrichmentResult:
+        """Enrich missing leadership members or missing LinkedIn URLs via search."""
+        if max_calls <= 0:
+            return SearchEnrichmentResult(warnings=["Search budget exhausted"])
+
+        norm_domain = normalize_domain(domain)
+        company_label = company_name or norm_domain.split(".")[0]
+        warnings: list[str] = []
+        all_snippets: list[SearchSnippet] = []
+        llm_metrics: list[LLMCallMetrics] = []
+        search_calls = 0
+
+        updated_leaders: list[LeadershipMember] = [m.model_copy() for m in existing_leaders]
+
+        # 1. Fill missing LinkedIn URLs for already-discovered leaders
+        for idx, member in enumerate(updated_leaders):
+            if member.linkedin_url or search_calls >= max_calls:
+                continue
+            query = f'"{member.name}" "{company_label}" site:linkedin.com/in'
+            search_calls += 1
+            snippets = await self._search_with_fallback(norm_domain, query, warnings)
+            all_snippets.extend(snippets)
+            for snip in snippets:
+                if validate_linkedin_candidate(snip, company_name, norm_domain, member.name):
+                    norm_li = _normalize_linkedin_profile_url(snip.url)
+                    if norm_li:
+                        updated_leaders[idx] = member.model_copy(
+                            update={
+                                "linkedin_url": norm_li,
+                                "discovery_method": snip.provider,
+                                "supporting_excerpt": snip.content or snip.title,
+                                "verified": True,
+                            }
+                        )
+                        break
+
+        # 2. Discover leaders if none were found on the company site
+        if not updated_leaders and search_calls < max_calls:
+            query = f'"{company_label}" "{norm_domain}" founder OR CEO OR CTO site:linkedin.com/in'
+            search_calls += 1
+            snippets = await self._search_with_fallback(norm_domain, query, warnings)
+            all_snippets.extend(snippets)
+            seen_names: set[str] = set()
+            for snip in snippets:
+                if not validate_linkedin_candidate(snip, company_name, norm_domain):
+                    continue
+                name, role = parse_linkedin_title(snip.title)
+                norm_li = _normalize_linkedin_profile_url(snip.url)
+                if name and norm_li and name.lower() not in seen_names:
+                    seen_names.add(name.lower())
+                    updated_leaders.append(
+                        LeadershipMember(
+                            name=name,
+                            role=role or "Leadership / Founder",
+                            linkedin_url=norm_li,
+                            source_url=snip.url,
+                            supporting_excerpt=snip.content or snip.title,
+                            discovery_method=snip.provider,
+                            verified=True,
+                        )
+                    )
+
+            if not updated_leaders and snippets and self.llm_client is not None:
+                try:
+                    draft, metrics = await self.llm_client.extract_from_search_snippets(
+                        norm_domain,
+                        company_name,
+                        [s.model_dump() for s in snippets],
+                    )
+                    llm_metrics.append(metrics)
+                    for item in draft.leadership:
+                        updated_leaders.append(
+                            LeadershipMember(
+                                name=item.name,
+                                role=item.role,
+                                linkedin_url=_normalize_linkedin_profile_url(item.linkedin_url or ""),
+                                source_url=item.source_url,
+                                supporting_excerpt=item.supporting_excerpt,
+                                discovery_method=snippets[0].provider,
+                                verified=False,
+                            )
+                        )
+                except Exception as exc:
+                    warnings.append(f"Search snippet LLM parse failed: {exc}")
+
+        return SearchEnrichmentResult(
+            leaders=updated_leaders,
+            snippets=all_snippets,
+            search_calls=search_calls,
+            llm_metrics=llm_metrics,
+            warnings=warnings,
+        )
+
+    async def enrich_blocked_domain(
+        self,
+        domain: str,
+        max_calls: int,
+    ) -> SearchEnrichmentResult:
+        """Recover partial overview/ICP/leadership via search when website crawl is blocked."""
+        if max_calls <= 0:
+            return SearchEnrichmentResult(warnings=["Search budget exhausted"])
+
+        norm_domain = normalize_domain(domain)
+        warnings: list[str] = []
+        all_snippets: list[SearchSnippet] = []
+        llm_metrics: list[LLMCallMetrics] = []
+        search_calls = 0
+
+        overview_query = f'"{norm_domain}" company product overview customers'
+        search_calls += 1
+        overview_snips = await self._search_with_fallback(norm_domain, overview_query, warnings)
+        all_snippets.extend(overview_snips)
+
+        leaders: list[LeadershipMember] = []
+        if search_calls < max_calls:
+            li_query = f'"{norm_domain}" founder OR CEO site:linkedin.com/in'
+            search_calls += 1
+            li_snips = await self._search_with_fallback(norm_domain, li_query, warnings)
+            all_snippets.extend(li_snips)
+            for snip in li_snips:
+                if validate_linkedin_candidate(snip, None, norm_domain):
+                    name, role = parse_linkedin_title(snip.title)
+                    norm_li = _normalize_linkedin_profile_url(snip.url)
+                    if name and norm_li:
+                        leaders.append(
+                            LeadershipMember(
+                                name=name,
+                                role=role or "Leadership / Founder",
+                                linkedin_url=norm_li,
+                                source_url=snip.url,
+                                supporting_excerpt=snip.content or snip.title,
+                                discovery_method=snip.provider,
+                                verified=True,
+                            )
+                        )
+
+        fallback_company_name: str | None = None
+        fallback_overview: str | None = None
+        fallback_icp: str | None = None
+
+        if all_snippets and self.llm_client is not None:
+            try:
+                draft, metrics = await self.llm_client.extract_from_search_snippets(
+                    norm_domain,
+                    None,
+                    [s.model_dump() for s in all_snippets],
+                )
+                llm_metrics.append(metrics)
+                fallback_company_name = draft.company_name
+                fallback_overview = draft.company_overview
+                fallback_icp = draft.target_audience_icp
+                if not leaders:
+                    for item in draft.leadership:
+                        leaders.append(
+                            LeadershipMember(
+                                name=item.name,
+                                role=item.role,
+                                linkedin_url=_normalize_linkedin_profile_url(item.linkedin_url or ""),
+                                source_url=item.source_url,
+                                supporting_excerpt=item.supporting_excerpt,
+                                discovery_method=all_snippets[0].provider,
+                                verified=False,
+                            )
+                        )
+            except Exception as exc:
+                warnings.append(f"Blocked-domain search extraction failed: {exc}")
+
+        return SearchEnrichmentResult(
+            leaders=leaders,
+            fallback_company_name=fallback_company_name,
+            fallback_overview=fallback_overview,
+            fallback_icp=fallback_icp,
+            snippets=all_snippets,
+            search_calls=search_calls,
+            llm_metrics=llm_metrics,
+            warnings=warnings,
+        )
