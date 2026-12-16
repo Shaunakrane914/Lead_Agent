@@ -325,3 +325,52 @@ def test_graph_page_and_search_budget_exhaustion_sets_flag(tmp_path: Path) -> No
 
     res = asyncio.run(enrich_domain("acme.ai", settings, crawler, llm, search))
     assert res.telemetry.budget_exhausted is True
+
+
+def test_graph_falls_back_to_www_when_apex_network_fails(tmp_path: Path) -> None:
+    async def apex_fails_www_works(url: str) -> CrawlPageResult:
+        if url.startswith("https://acme.ai"):
+            return CrawlPageResult(
+                url=url,
+                final_url=url,
+                status_code=None,
+                html="",
+                error_type="network",
+                error_message="TLS handshake failed",
+            )
+        return CrawlPageResult(
+            url=url,
+            final_url=url,
+            status_code=200,
+            html="<html><body><main><p>Acme builds APIs for developers.</p></main></body></html>",
+        )
+
+    async def gemini_mock(sys_p: str, usr_p: str) -> ProviderResponse:
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
+                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], '
+                '"provenance": [{"field_name": "company_overview", "value_summary": "APIs", '
+                '"source_url": "https://www.acme.ai", "supporting_excerpt": "Acme builds APIs for developers."}]}'
+            ),
+            provider="gemini",
+            model="gemini-2.5-flash",
+            input_tokens=150,
+            output_tokens=50,
+        )
+
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="k",
+        enable_search_fallback=False,
+        max_search_calls=0,
+        cache_dir=tmp_path,
+    )
+    crawler = PlaywrightCrawler(settings, fetcher_override=apex_fails_www_works)
+    llm = LLMClient(settings, gemini_caller=gemini_mock)
+    search = SearchEnricher(settings, llm_client=llm)
+
+    res = asyncio.run(enrich_domain("acme.ai", settings, crawler, llm, search))
+    assert res.status in ("partial", "success")
+    assert res.company_name == "Acme"
+    assert res.telemetry.pages_succeeded >= 1
