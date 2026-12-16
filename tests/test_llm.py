@@ -1,0 +1,97 @@
+import asyncio
+from pathlib import Path
+
+import pytest
+
+from lead_enrichment.cleaner import clean_html
+from lead_enrichment.config import ReplayMode, Settings
+from lead_enrichment.llm import LLMClient, ProviderResponse, parse_json_payload
+
+
+def test_parse_json_payload_handles_markdown_fences_and_rejects_garbage() -> None:
+    fenced = (
+        "```json\n"
+        '{"company_name": "Acme", "company_overview": "Acme builds APIs. For teams.", '
+        '"target_audience_icp": "Backend developers", "contact_points": [], '
+        '"leadership": [], "provenance": []}\n'
+        "```"
+    )
+    draft = parse_json_payload(fenced)
+    assert draft.company_name == "Acme"
+    with pytest.raises(ValueError):
+        parse_json_payload("This is not JSON at all")
+
+
+def test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache(
+    tmp_path: Path,
+) -> None:
+    gemini_calls = 0
+    groq_calls = 0
+
+    async def failing_gemini(system_prompt: str, user_prompt: str) -> ProviderResponse:
+        nonlocal gemini_calls
+        gemini_calls += 1
+        assert "<untrusted_web_content" in user_prompt
+        if gemini_calls == 1:
+            return ProviderResponse(
+                raw_text="{malformed json",
+                provider="gemini",
+                model="gemini-2.5-flash",
+                input_tokens=100,
+                output_tokens=20,
+            )
+        raise RuntimeError("429 Resource Exhausted")
+
+    async def working_groq(system_prompt: str, user_prompt: str) -> ProviderResponse:
+        nonlocal groq_calls
+        groq_calls += 1
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Teams ship faster.", '
+                '"target_audience_icp": "Platform engineers", "contact_points": [], '
+                '"leadership": [], "provenance": []}'
+            ),
+            provider="groq",
+            model="llama-3.3-70b-versatile",
+            input_tokens=None,
+            output_tokens=None,
+        )
+
+    page = clean_html(
+        "https://acme.ai",
+        "<html><body><main><h1>Acme</h1><p>Acme builds APIs for platform engineers.</p></main></body></html>",
+    )
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="fake-gem",
+        groq_api_key="fake-groq",
+        max_extract_retries=1,
+        cache_dir=tmp_path,
+        save_cache=True,
+    )
+    client = LLMClient(settings, gemini_caller=failing_gemini, groq_caller=working_groq)
+    draft, metrics = asyncio.run(client.extract_intelligence("acme.ai", [page]))
+
+    assert draft.company_name == "Acme"
+    assert metrics.provider == "groq"
+    assert groq_calls == 1
+    assert gemini_calls == 2
+    # Must NOT fabricate tokens when provider omitted usage metadata
+    assert metrics.input_tokens is None
+    assert metrics.output_tokens is None
+    assert metrics.estimated_cost_usd is None
+    assert metrics.from_cache is False
+
+    # Full offline replay must reuse cached LLM response without calling providers
+    replay_settings = Settings(
+        _env_file=None,
+        cache_dir=tmp_path,
+        replay_mode=ReplayMode.FULL,
+    )
+    replay_client = LLMClient(replay_settings)
+    replayed_draft, replayed_metrics = asyncio.run(
+        replay_client.extract_intelligence("acme.ai", [page])
+    )
+    assert replayed_draft.company_name == "Acme"
+    assert replayed_metrics.from_cache is True
+    assert replayed_metrics.provider == "groq"
