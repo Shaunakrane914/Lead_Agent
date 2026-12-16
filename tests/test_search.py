@@ -91,6 +91,41 @@ def test_parse_linkedin_title() -> None:
     name, role = parse_linkedin_title("Paul Copplestone - CEO - Supabase | LinkedIn")
     assert name == "Paul Copplestone"
     assert role == "CEO"
+    url_name, url_role = parse_linkedin_title("https://www.linkedin.com/in/paulcopplestone")
+    assert url_name is None and url_role is None
+
+
+def test_search_extracts_name_from_content_heading_and_filters_activity_noise(tmp_path: Path) -> None:
+    async def real_tavily_style(query: str) -> list[SearchSnippet]:
+        return [
+            SearchSnippet(
+                title="https://www.linkedin.com/in/nikhilro",
+                url="https://www.linkedin.com/in/nikhilro",
+                content="# Nikhil Gupta\n## Experience\n- Founder, CTO at Vapi (YC W21) (Jan 2023 to present)",
+                provider="tavily",
+            ),
+            SearchSnippet(
+                title="https://www.linkedin.com/in/kishorkumar-patel-268301282",
+                url="https://www.linkedin.com/in/kishorkumar-patel-268301282",
+                content="# Kishorkumar Patel\nHeadline: Chief Executive Officer at Vapi\nLocation: Vapi, Gujarat, India\n## Experience\n- Chief Executive Officer at Vapi",
+                provider="tavily",
+            ),
+            SearchSnippet(
+                title="https://www.linkedin.com/in/ha774n",
+                url="https://www.linkedin.com/in/ha774n",
+                content="# Hassan A\n## Recent Activity\n- Liked By: The leading voice AI platform runs 0.1% of the world's call minutes. Nikhil Gupta, Vapi's CTO...",
+                provider="tavily",
+            ),
+        ]
+
+    settings = Settings(_env_file=None, tavily_api_key="t", cache_dir=tmp_path)
+    enricher = SearchEnricher(settings, tavily_caller=real_tavily_style)
+    res = asyncio.run(enricher.enrich_leadership("vapi.ai", "Vapi", [], max_calls=2))
+    names = [m.name for m in res.leaders]
+    assert "Nikhil Gupta" in names
+    assert all(not n.startswith("http") for n in names)
+    assert "Hassan A" not in names
+    assert "Kishorkumar Patel" not in names
 
 
 def test_search_falls_back_to_ddg_on_tavily_rate_limit_and_replays_cache(tmp_path: Path) -> None:

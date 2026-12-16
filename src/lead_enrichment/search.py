@@ -90,9 +90,28 @@ def validate_linkedin_candidate(
     if _normalize_linkedin_profile_url(snippet.url) is None:
         return False
 
-    haystack = f"{snippet.title} {snippet.content} {snippet.url}".lower()
     norm_domain = normalize_domain(domain)
     domain_stem = norm_domain.split(".")[0] if norm_domain else ""
+
+    # Reject geographic homonyms (e.g. Location: Vapi, Gujarat, India) when full domain is absent
+    if domain_stem and re.search(
+        rf"\blocation:\s*[^\n]*\b{re.escape(domain_stem)}\b",
+        snippet.content,
+        re.IGNORECASE,
+    ):
+        if norm_domain not in snippet.content.lower():
+            return False
+
+    # Check company corroboration on profile/headline/experience (excluding Recent Activity likes/reposts)
+    profile_content = re.split(
+        r"##\s*(?:recent\s+)?activity\b",
+        snippet.content,
+        maxsplit=1,
+        flags=re.IGNORECASE,
+    )[0]
+    profile_content = re.sub(r"^location:\s*[^\n]*$", "", profile_content, flags=re.IGNORECASE | re.MULTILINE)
+    haystack = f"{snippet.title} {profile_content} {snippet.url}".lower()
+    full_haystack = f"{snippet.title} {snippet.content} {snippet.url}".lower()
 
     company_tokens: list[str] = []
     if domain_stem and (len(domain_stem) >= 3 or not company_name):
@@ -113,7 +132,7 @@ def validate_linkedin_candidate(
             tok for tok in re.sub(r"[^a-z0-9\s]", " ", target_person.lower()).split() if len(tok) >= 2
         ]
         if person_tokens and not all(
-            re.search(rf"\b{re.escape(tok)}\b", haystack) for tok in person_tokens
+            re.search(rf"\b{re.escape(tok)}\b", full_haystack) for tok in person_tokens
         ):
             return False
 
@@ -123,13 +142,36 @@ def validate_linkedin_candidate(
 def parse_linkedin_title(title: str) -> tuple[str | None, str | None]:
     """Parse common LinkedIn search title formats into (name, role)."""
     cleaned = re.sub(r"\s*\|\s*LinkedIn\s*$", "", title, flags=re.IGNORECASE).strip()
-    if not cleaned:
+    if not cleaned or cleaned.lower().startswith(("http://", "https://", "www.")) or "linkedin.com/" in cleaned.lower():
         return None, None
     parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", cleaned) if p.strip()]
     name = parts[0] if parts else None
     role = parts[1] if len(parts) >= 2 else None
     if name and len(name.split()) > 5:
         return None, None
+    return name, role
+
+
+def _extract_profile_name_role(snippet: SearchSnippet) -> tuple[str | None, str | None]:
+    """Extract (name, role) from LinkedIn title, falling back to structured profile headings."""
+    name, role = parse_linkedin_title(snippet.title)
+    if name is None:
+        heading_match = re.search(r"^#\s+([A-Za-z][^\n]{1,60})$", snippet.content, re.MULTILINE)
+        if heading_match:
+            candidate = heading_match.group(1).strip()
+            if 1 <= len(candidate.split()) <= 5:
+                name = candidate
+    if role is None:
+        for pat in (
+            r"^Current role:\s*(.+)$",
+            r"^Headline:\s*(.+)$",
+            r"^-\s+([^\n(]{3,60}?)\s*\(",
+            r"^-\s+([^\n]{3,60})$",
+        ):
+            match = re.search(pat, snippet.content, re.MULTILINE)
+            if match:
+                role = match.group(1).strip()[:80]
+                break
     return name, role
 
 
@@ -309,7 +351,7 @@ class SearchEnricher:
             all_snippets.extend(validated_snippets)
             seen_names: set[str] = set()
             for snip in validated_snippets:
-                name, role = parse_linkedin_title(snip.title)
+                name, role = _extract_profile_name_role(snip)
                 norm_li = _normalize_linkedin_profile_url(snip.url)
                 if name and norm_li and name.lower() not in seen_names:
                     seen_names.add(name.lower())
@@ -393,7 +435,7 @@ class SearchEnricher:
             for snip in li_snips:
                 if validate_linkedin_candidate(snip, None, norm_domain):
                     all_snippets.append(snip)
-                    name, role = parse_linkedin_title(snip.title)
+                    name, role = _extract_profile_name_role(snip)
                     norm_li = _normalize_linkedin_profile_url(snip.url)
                     if norm_li:
                         validated_li_urls.add(norm_li)

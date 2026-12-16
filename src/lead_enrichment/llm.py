@@ -25,7 +25,7 @@ Rules:
 1. company_overview: Concise 2-sentence summary of what the company builds and does. Return null if insufficient evidence.
 2. target_audience_icp: Specific Ideal Customer Profile / target audience (e.g. "Backend developers and platform engineering teams"). Return null if unclear.
 3. contact_points: Public/generic company emails (e.g. support@, sales@, hello@, contact@) found in the provided text or pre-captured signals. NEVER invent or guess an email.
-4. leadership: Key founders, executives, or leadership members explicitly mentioned in the content (with role/title and LinkedIn URL ONLY if explicitly present in the content or signals). NEVER invent names or LinkedIn URLs.
+4. leadership: Key founders, executives, or leadership members of the TARGET company itself (with role/title and LinkedIn URL ONLY if explicitly present in the content or signals). NEVER include customer testimonial authors, quoted clients, case-study speakers, or external partners, and NEVER invent names or LinkedIn URLs.
 5. provenance: For every populated field (company_overview, target_audience_icp, contact_points, leadership), include the exact source_url and a short verbatim supporting_excerpt copied directly from the page text (or the exact email address / LinkedIn URL itself).
 
 Output ONLY a single valid JSON object with keys:
@@ -189,6 +189,7 @@ class LLMClient:
         self.settings = settings
         self._gemini_caller = gemini_caller
         self._groq_caller = groq_caller
+        self._unhealthy_models: set[str] = set()
 
     async def _call_gemini(
         self,
@@ -220,7 +221,7 @@ class LLMClient:
                         response_mime_type="application/json",
                     ),
                 ),
-                timeout=20.0,
+                timeout=15.0,
             )
         finally:
             if hasattr(client.aio, "aclose"):
@@ -308,11 +309,15 @@ class LLMClient:
         if not attempts:
             raise RuntimeError("No LLM provider configured (set GEMINI_API_KEY or GROQ_API_KEY)")
 
+        active_attempts = [a for a in attempts if a[0] not in self._unhealthy_models]
+        if not active_attempts:
+            active_attempts = attempts
+
         max_attempts_per_model = 1 + self.settings.max_extract_retries
         failures = 0
         errors: list[str] = []
 
-        for provider_label, _model_name, caller in attempts:
+        for provider_label, _model_name, caller in active_attempts:
             for attempt_idx in range(max_attempts_per_model):
                 try:
                     resp = await caller(SYSTEM_PROMPT, user_prompt)
@@ -336,10 +341,14 @@ class LLMClient:
                     return draft, metrics
                 except Exception as exc:
                     failures += 1
-                    msg = str(exc)
+                    msg = str(exc) or type(exc).__name__
                     errors.append(f"{provider_label}: {msg}")
-                    # Rotate immediately to next fallback model on 404/429/503 availability errors
-                    if any(code in msg for code in ("404", "429", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
+                    if any(code in msg for code in ("404", "503", "UNAVAILABLE")) or isinstance(
+                        exc, TimeoutError
+                    ):
+                        self._unhealthy_models.add(provider_label)
+                        break
+                    if any(code in msg for code in ("429", "RESOURCE_EXHAUSTED")):
                         break
                     if attempt_idx + 1 < max_attempts_per_model:
                         await asyncio.sleep(0.25)

@@ -153,3 +153,37 @@ def test_llm_rotates_gemini_fallback_models_on_503(tmp_path: Path) -> None:
     assert draft.company_name == "Acme"
     assert metrics.model == "gemini-3.7-flash"
     assert tried_models == ["gemini-3.5-flash-lite", "gemini-3.7-flash"]
+
+
+def test_llm_remembers_404_or_503_model_across_calls_in_same_client(tmp_path: Path) -> None:
+    tried_models: list[str] = []
+
+    async def failing_then_working(sys_p: str, usr_p: str, model_name: str = "") -> ProviderResponse:
+        tried_models.append(model_name)
+        if model_name == "gemini-3.7-flash":
+            raise RuntimeError("404 NOT_FOUND")
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
+                '"target_audience_icp": "Developers", "contact_points": [], '
+                '"leadership": [], "provenance": []}'
+            ),
+            provider="gemini",
+            model=model_name,
+            input_tokens=100,
+            output_tokens=40,
+        )
+
+    p1 = clean_html("https://acme.ai", "<html><body><main><p>Page 1.</p></main></body></html>")
+    p2 = clean_html("https://acme.ai/about", "<html><body><main><p>Page 2.</p></main></body></html>")
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="fake-gem",
+        gemini_model="gemini-3.7-flash",
+        gemini_fallback_models=["gemini-3.5-flash-lite"],
+        cache_dir=tmp_path,
+    )
+    client = LLMClient(settings, gemini_caller=failing_then_working)
+    asyncio.run(client.extract_intelligence("acme.ai", [p1]))
+    asyncio.run(client.extract_intelligence("acme.ai", [p2]))
+    assert tried_models == ["gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]

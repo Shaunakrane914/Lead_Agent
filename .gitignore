@@ -18,4 +18,5 @@ env/
 # Local caches & generated live outputs (keep official output/ if desired, ignore scratch)
 .cache/
 .superpowers/
+.serena/
 *.log

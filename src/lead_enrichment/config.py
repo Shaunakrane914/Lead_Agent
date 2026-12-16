@@ -28,6 +28,7 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
     "gemini-2.5-flash": (0.30, 2.50),
     "gemini-2.5-pro": (1.25, 10.00),
     "gemini-2.0-flash": (0.10, 0.40),
+    "qwen/qwen3.8-27b": (0.80, 4.00),
     "llama-3.3-70b-versatile": (0.59, 0.79),
     "llama-3.1-8b-instant": (0.05, 0.08),
     "gpt-4o-mini": (0.15, 0.60),
@@ -94,7 +95,7 @@ class Settings(BaseSettings):
         default_factory=lambda: ["gemini-3.7-flash", "gemini-3.8-flash"]
     )
     groq_api_key: str | None = Field(default=None)
-    groq_model: str = Field(default="llama-3.3-70b-versatile")
+    groq_model: str = Field(default="qwen/qwen3.8-27b")
     tavily_api_key: str | None = Field(default=None)
     enable_search_fallback: bool = Field(default=True)
 
