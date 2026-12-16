@@ -290,7 +290,8 @@ def verify_and_score(
     if not has_any_data:
         status: Literal["success", "partial", "failed"] = "failed"
     elif (
-        draft is not None
+        home_succeeded
+        and draft is not None
         and company_overview
         and target_icp
         and final_score >= 0.65

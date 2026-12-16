@@ -1,0 +1,498 @@
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Any, TypedDict
+
+from langgraph.graph import END, StateGraph
+
+from lead_enrichment.cleaner import CleanedPage, clean_html, deduplicate_pages
+from lead_enrichment.config import Settings, normalize_domain
+from lead_enrichment.crawler import PlaywrightCrawler
+from lead_enrichment.discovery import (
+    LinkCandidate,
+    extract_internal_candidates,
+    select_initial_targets,
+    select_targeted_next_pages,
+)
+from lead_enrichment.llm import ExtractedIntelDraft, LLMCallMetrics, LLMClient
+from lead_enrichment.models import CompanyIntelligence, DomainTelemetry, LeadershipMember
+from lead_enrichment.search import SearchEnricher, SearchSnippet
+from lead_enrichment.verifier import verify_and_score
+
+
+class AgentState(TypedDict):
+    domain: str
+    normalized_url: str
+    started_at: float
+    home_succeeded: bool
+    visited_urls: list[str]
+    candidate_links: list[LinkCandidate]
+    pages: list[CleanedPage]
+    pages_attempted: int
+    pages_succeeded: int
+    pages_deduplicated: int
+    raw_html_tokens: int
+    cleaned_markdown_tokens: int
+    draft: ExtractedIntelDraft | None
+    search_leaders: list[LeadershipMember]
+    search_snippets: list[SearchSnippet]
+    llm_metrics: list[LLMCallMetrics]
+    search_calls: int
+    crawl_retries: int
+    expansion_hops: int
+    budget_exhausted: bool
+    warnings: list[str]
+    errors: list[str]
+    result: CompanyIntelligence | None
+
+
+def _search_is_available(settings: Settings, search: SearchEnricher) -> bool:
+    if settings.max_search_calls <= 0:
+        return False
+    return bool(
+        settings.tavily_api_key
+        or settings.enable_search_fallback
+        or search._tavily_caller is not None
+        or search._ddg_caller is not None
+    )
+
+
+def _compute_missing_fields(draft: ExtractedIntelDraft | None, pages: list[CleanedPage]) -> list[str]:
+    if draft is None:
+        return ["company_overview", "target_audience_icp", "contact_points", "leadership"]
+    missing: list[str] = []
+    if not (draft.company_overview and draft.company_overview.strip()):
+        missing.append("company_overview")
+    if not (draft.target_audience_icp and draft.target_audience_icp.strip()):
+        missing.append("target_audience_icp")
+    has_any_email = bool(draft.contact_points) or any(p.emails for p in pages)
+    if not has_any_email:
+        missing.append("contact_points")
+    if not draft.leadership:
+        missing.append("leadership")
+    return missing
+
+
+def _aggregate_telemetry(state: AgentState) -> DomainTelemetry:
+    duration_s = round(max(0.0, time.perf_counter() - state["started_at"]), 3)
+    raw_tok = state["raw_html_tokens"]
+    clean_tok = state["cleaned_markdown_tokens"]
+    savings_pct = round(100.0 * (1.0 - (clean_tok / raw_tok)), 2) if raw_tok > 0 else 0.0
+
+    metrics_list = state["llm_metrics"]
+    in_vals = [m.input_tokens for m in metrics_list if m.input_tokens is not None]
+    out_vals = [m.output_tokens for m in metrics_list if m.output_tokens is not None]
+    cost_vals = [m.estimated_cost_usd for m in metrics_list if m.estimated_cost_usd is not None]
+    llm_retries = sum(m.retries for m in metrics_list)
+    providers = [m.provider for m in metrics_list]
+
+    return DomainTelemetry(
+        duration_s=duration_s,
+        pages_attempted=state["pages_attempted"],
+        pages_succeeded=state["pages_succeeded"],
+        pages_deduplicated=state["pages_deduplicated"],
+        raw_html_tokens=raw_tok,
+        cleaned_markdown_tokens=clean_tok,
+        token_savings_pct=max(0.0, savings_pct),
+        llm_calls=len(metrics_list),
+        llm_provider_used=providers[-1] if providers else None,
+        input_tokens=sum(in_vals) if in_vals else None,
+        output_tokens=sum(out_vals) if out_vals else None,
+        estimated_cost_usd=round(sum(cost_vals), 8) if cost_vals else None,
+        search_calls=state["search_calls"],
+        retries=state["crawl_retries"] + llm_retries,
+        budget_exhausted=state["budget_exhausted"],
+        warnings=list(state["warnings"]),
+    )
+
+
+def _total_tokens_used(metrics_list: list[LLMCallMetrics]) -> int:
+    return sum((m.input_tokens or 0) + (m.output_tokens or 0) for m in metrics_list)
+
+
+def build_enrichment_graph(
+    settings: Settings,
+    crawler: PlaywrightCrawler,
+    llm: LLMClient,
+    search: SearchEnricher,
+) -> Any:
+    """Compile the conditional per-domain LangGraph enrichment state machine."""
+
+    async def crawl_home(state: AgentState) -> dict[str, Any]:
+        url = state["normalized_url"]
+        res = await crawler.fetch_page(state["domain"], url)
+        warnings = list(state["warnings"])
+        errors = list(state["errors"])
+
+        if res.error_type is not None:
+            errors.append(f"Homepage {res.error_type}: {res.error_message or url}")
+            return {
+                "home_succeeded": False,
+                "visited_urls": [url],
+                "pages_attempted": 1,
+                "crawl_retries": res.retries,
+                "errors": errors,
+            }
+
+        cleaned = clean_html(res.final_url or url, res.html)
+        if cleaned.injection_flags:
+            warnings.append(f"Sanitized injection indicators on {cleaned.url}")
+        candidates = extract_internal_candidates(res.final_url or url, res.html)
+        return {
+            "home_succeeded": True,
+            "visited_urls": [url, res.final_url or url],
+            "candidate_links": candidates,
+            "pages": [cleaned],
+            "pages_attempted": 1,
+            "pages_succeeded": 1,
+            "raw_html_tokens": cleaned.raw_html_tokens,
+            "cleaned_markdown_tokens": cleaned.cleaned_tokens,
+            "crawl_retries": res.retries,
+            "warnings": warnings,
+        }
+
+    def route_after_home(state: AgentState) -> str:
+        if state["home_succeeded"]:
+            return "plan_and_crawl_initial"
+        if _search_is_available(settings, search):
+            return "enrich_via_search"
+        return "finalize_failed"
+
+    async def plan_and_crawl_initial(state: AgentState) -> dict[str, Any]:
+        remaining_pages = max(0, settings.max_pages_per_domain - state["pages_attempted"])
+        # Reserve up to 2 subpages for initial discovery so targeted expansion has budget
+        initial_limit = min(2, remaining_pages)
+        targets = select_initial_targets(state["candidate_links"], max_links=initial_limit)
+        if not targets:
+            return {}
+
+        fetched = await crawler.fetch_many(state["domain"], targets)
+        all_pages = list(state["pages"])
+        visited = list(state["visited_urls"])
+        warnings = list(state["warnings"])
+        errors = list(state["errors"])
+        raw_tok = state["raw_html_tokens"]
+        succeeded = state["pages_succeeded"]
+        retries = state["crawl_retries"]
+
+        for res in fetched:
+            visited.append(res.url)
+            if res.final_url:
+                visited.append(res.final_url)
+            retries += res.retries
+            if res.error_type is not None:
+                errors.append(f"{res.url} -> {res.error_type}: {res.error_message}")
+                continue
+            succeeded += 1
+            cleaned = clean_html(res.final_url or res.url, res.html)
+            raw_tok += cleaned.raw_html_tokens
+            if cleaned.injection_flags:
+                warnings.append(f"Sanitized injection indicators on {cleaned.url}")
+            all_pages.append(cleaned)
+
+        unique_pages, dropped = deduplicate_pages(all_pages)
+        clean_tok = sum(p.cleaned_tokens for p in unique_pages)
+        return {
+            "visited_urls": visited,
+            "pages": unique_pages,
+            "pages_attempted": state["pages_attempted"] + len(fetched),
+            "pages_succeeded": succeeded,
+            "pages_deduplicated": state["pages_deduplicated"] + dropped,
+            "raw_html_tokens": raw_tok,
+            "cleaned_markdown_tokens": clean_tok,
+            "crawl_retries": retries,
+            "warnings": warnings,
+            "errors": errors,
+        }
+
+    async def extract_intel(state: AgentState) -> dict[str, Any]:
+        if _total_tokens_used(state["llm_metrics"]) >= settings.max_tokens_per_domain:
+            return {"budget_exhausted": True}
+
+        errors = list(state["errors"])
+        metrics_list = list(state["llm_metrics"])
+        try:
+            draft, metrics = await llm.extract_intelligence(state["domain"], state["pages"])
+            metrics_list.append(metrics)
+            exhausted = _total_tokens_used(metrics_list) >= settings.max_tokens_per_domain
+            return {
+                "draft": draft,
+                "llm_metrics": metrics_list,
+                "budget_exhausted": exhausted,
+            }
+        except Exception as exc:
+            errors.append(f"LLM extraction failed: {exc}")
+            return {"errors": errors}
+
+    def route_after_extract(state: AgentState) -> str:
+        if state["budget_exhausted"]:
+            return "verify_and_score"
+
+        draft = state["draft"]
+        missing = _compute_missing_fields(draft, state["pages"])
+        remaining_pages = settings.max_pages_per_domain - state["pages_attempted"]
+
+        if draft is not None and missing and remaining_pages > 0 and state["expansion_hops"] < 2:
+            next_urls = select_targeted_next_pages(
+                state["candidate_links"],
+                visited_urls=set(state["visited_urls"]),
+                missing_fields=missing,
+                max_links=min(2, remaining_pages),
+            )
+            if next_urls:
+                return "select_next_pages_and_crawl"
+
+        needs_search = (
+            draft is None
+            or not draft.leadership
+            or any(not m.linkedin_url for m in draft.leadership)
+        )
+        if (
+            needs_search
+            and _search_is_available(settings, search)
+            and state["search_calls"] < settings.max_search_calls
+        ):
+            return "enrich_via_search"
+
+        return "verify_and_score"
+
+    async def select_next_pages_and_crawl(state: AgentState) -> dict[str, Any]:
+        missing = _compute_missing_fields(state["draft"], state["pages"])
+        remaining_pages = max(0, settings.max_pages_per_domain - state["pages_attempted"])
+        next_urls = select_targeted_next_pages(
+            state["candidate_links"],
+            visited_urls=set(state["visited_urls"]),
+            missing_fields=missing,
+            max_links=min(2, remaining_pages),
+        )
+        if not next_urls:
+            return {"expansion_hops": state["expansion_hops"] + 1}
+
+        fetched = await crawler.fetch_many(state["domain"], next_urls)
+        all_pages = list(state["pages"])
+        visited = list(state["visited_urls"])
+        warnings = list(state["warnings"])
+        errors = list(state["errors"])
+        raw_tok = state["raw_html_tokens"]
+        succeeded = state["pages_succeeded"]
+        retries = state["crawl_retries"]
+
+        for res in fetched:
+            visited.append(res.url)
+            if res.final_url:
+                visited.append(res.final_url)
+            retries += res.retries
+            if res.error_type is not None:
+                errors.append(f"{res.url} -> {res.error_type}: {res.error_message}")
+                continue
+            succeeded += 1
+            cleaned = clean_html(res.final_url or res.url, res.html)
+            raw_tok += cleaned.raw_html_tokens
+            if cleaned.injection_flags:
+                warnings.append(f"Sanitized injection indicators on {cleaned.url}")
+            all_pages.append(cleaned)
+
+        unique_pages, dropped = deduplicate_pages(all_pages)
+        clean_tok = sum(p.cleaned_tokens for p in unique_pages)
+        return {
+            "visited_urls": visited,
+            "pages": unique_pages,
+            "pages_attempted": state["pages_attempted"] + len(fetched),
+            "pages_succeeded": succeeded,
+            "pages_deduplicated": state["pages_deduplicated"] + dropped,
+            "raw_html_tokens": raw_tok,
+            "cleaned_markdown_tokens": clean_tok,
+            "crawl_retries": retries,
+            "expansion_hops": state["expansion_hops"] + 1,
+            "warnings": warnings,
+            "errors": errors,
+        }
+
+    async def enrich_via_search(state: AgentState) -> dict[str, Any]:
+        remaining_calls = max(0, settings.max_search_calls - state["search_calls"])
+        if remaining_calls <= 0:
+            return {"budget_exhausted": True}
+
+        draft = state["draft"]
+        warnings = list(state["warnings"])
+        metrics_list = list(state["llm_metrics"])
+
+        if not state["home_succeeded"]:
+            res = await search.enrich_blocked_domain(state["domain"], remaining_calls)
+            warnings.extend(res.warnings)
+            metrics_list.extend(res.llm_metrics)
+            if res.fallback_overview or res.fallback_icp or res.fallback_company_name:
+                draft = ExtractedIntelDraft(
+                    company_name=res.fallback_company_name,
+                    company_overview=res.fallback_overview,
+                    target_audience_icp=res.fallback_icp,
+                )
+            return {
+                "draft": draft,
+                "search_leaders": res.leaders,
+                "search_snippets": res.snippets,
+                "search_calls": state["search_calls"] + res.search_calls,
+                "llm_metrics": metrics_list,
+                "warnings": warnings,
+            }
+
+        existing = [
+            LeadershipMember(
+                name=m.name,
+                role=m.role,
+                linkedin_url=m.linkedin_url,
+                source_url=m.source_url,
+                supporting_excerpt=m.supporting_excerpt,
+                discovery_method="website",
+                verified=True,
+            )
+            for m in (draft.leadership if draft else [])
+        ]
+        company_name = draft.company_name if draft else None
+        res = await search.enrich_leadership(
+            state["domain"],
+            company_name,
+            existing,
+            max_calls=remaining_calls,
+        )
+        warnings.extend(res.warnings)
+        metrics_list.extend(res.llm_metrics)
+        return {
+            "search_leaders": res.leaders,
+            "search_snippets": res.snippets,
+            "search_calls": state["search_calls"] + res.search_calls,
+            "llm_metrics": metrics_list,
+            "warnings": warnings,
+        }
+
+    def finalize_verified(state: AgentState) -> dict[str, Any]:
+        telemetry = _aggregate_telemetry(state)
+        intel = verify_and_score(
+            domain=state["domain"],
+            normalized_url=state["normalized_url"],
+            pages=state["pages"],
+            draft=state["draft"],
+            search_leaders=state["search_leaders"],
+            search_snippets=state["search_snippets"],
+            telemetry=telemetry,
+            errors=list(state["errors"]),
+            home_succeeded=state["home_succeeded"],
+        )
+        return {"result": intel}
+
+    graph = StateGraph(AgentState)
+    graph.add_node("crawl_home", crawl_home)
+    graph.add_node("plan_and_crawl_initial", plan_and_crawl_initial)
+    graph.add_node("extract_intel", extract_intel)
+    graph.add_node("select_next_pages_and_crawl", select_next_pages_and_crawl)
+    graph.add_node("enrich_via_search", enrich_via_search)
+    graph.add_node("verify_and_score", finalize_verified)
+    graph.add_node("finalize_failed", finalize_verified)
+
+    graph.set_entry_point("crawl_home")
+    graph.add_conditional_edges(
+        "crawl_home",
+        route_after_home,
+        {
+            "plan_and_crawl_initial": "plan_and_crawl_initial",
+            "enrich_via_search": "enrich_via_search",
+            "finalize_failed": "finalize_failed",
+        },
+    )
+    graph.add_edge("plan_and_crawl_initial", "extract_intel")
+    graph.add_conditional_edges(
+        "extract_intel",
+        route_after_extract,
+        {
+            "select_next_pages_and_crawl": "select_next_pages_and_crawl",
+            "enrich_via_search": "enrich_via_search",
+            "verify_and_score": "verify_and_score",
+        },
+    )
+    graph.add_edge("select_next_pages_and_crawl", "extract_intel")
+    graph.add_edge("enrich_via_search", "verify_and_score")
+    graph.add_edge("verify_and_score", END)
+    graph.add_edge("finalize_failed", END)
+
+    return graph.compile()
+
+
+async def enrich_domain(
+    domain: str,
+    settings: Settings,
+    crawler: PlaywrightCrawler,
+    llm: LLMClient,
+    search: SearchEnricher,
+) -> CompanyIntelligence:
+    """Run the LangGraph enrichment workflow for a single domain with hard timeout isolation."""
+    norm_domain = normalize_domain(domain)
+    normalized_url = f"https://{norm_domain}"
+    started = time.perf_counter()
+
+    initial_state: AgentState = {
+        "domain": norm_domain,
+        "normalized_url": normalized_url,
+        "started_at": started,
+        "home_succeeded": False,
+        "visited_urls": [],
+        "candidate_links": [],
+        "pages": [],
+        "pages_attempted": 0,
+        "pages_succeeded": 0,
+        "pages_deduplicated": 0,
+        "raw_html_tokens": 0,
+        "cleaned_markdown_tokens": 0,
+        "draft": None,
+        "search_leaders": [],
+        "search_snippets": [],
+        "llm_metrics": [],
+        "search_calls": 0,
+        "crawl_retries": 0,
+        "expansion_hops": 0,
+        "budget_exhausted": False,
+        "warnings": [],
+        "errors": [],
+        "result": None,
+    }
+
+    compiled = build_enrichment_graph(settings, crawler, llm, search)
+    try:
+        final_state = await asyncio.wait_for(
+            compiled.ainvoke(initial_state),
+            timeout=settings.domain_timeout_s,
+        )
+        result = final_state.get("result")
+        if result is not None:
+            return result
+    except TimeoutError:
+        duration_s = round(time.perf_counter() - started, 3)
+        return CompanyIntelligence(
+            domain=norm_domain,
+            normalized_url=normalized_url,
+            status="failed",
+            telemetry=DomainTelemetry(
+                duration_s=duration_s,
+                budget_exhausted=True,
+                warnings=["Domain execution timeout exceeded"],
+            ),
+            errors=[f"Domain exceeded timeout of {settings.domain_timeout_s}s"],
+        )
+    except Exception as exc:
+        duration_s = round(time.perf_counter() - started, 3)
+        return CompanyIntelligence(
+            domain=norm_domain,
+            normalized_url=normalized_url,
+            status="failed",
+            telemetry=DomainTelemetry(duration_s=duration_s),
+            errors=[f"Unhandled domain pipeline error: {exc}"],
+        )
+
+    duration_s = round(time.perf_counter() - started, 3)
+    return CompanyIntelligence(
+        domain=norm_domain,
+        normalized_url=normalized_url,
+        status="failed",
+        telemetry=DomainTelemetry(duration_s=duration_s),
+        errors=["Pipeline terminated without producing a result"],
+    )
