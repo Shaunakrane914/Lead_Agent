@@ -105,3 +105,16 @@ def test_crawler_retries_playwright_native_timeout_error(tmp_path: Path) -> None
     assert res.status_code == 200
     assert res.retries == 1
     assert calls == 2
+
+
+def test_crawler_blocks_private_network_ssrf_targets(tmp_path: Path) -> None:
+    settings = Settings(_env_file=None, cache_dir=tmp_path)
+    crawler = PlaywrightCrawler(settings)
+
+    async def _run() -> CrawlPageResult:
+        async with crawler:
+            return await crawler.fetch_page("127.0.0.1", "http://127.0.0.1:8080/admin")
+
+    res = asyncio.run(_run())
+    assert res.error_type == "blocked"
+    assert "private" in (res.error_message or "").lower()

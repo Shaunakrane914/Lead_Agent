@@ -46,7 +46,7 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 
 pip install -r requirements.txt
-pip install -e ".[dev]" --no-deps
+pip install -e ".[dev]"
 playwright install chromium
 ```
 

@@ -28,7 +28,19 @@ def test_normalize_and_deduplicate_domains() -> None:
     ]
     assert normalize_domain(raw[0]) == "postman.com"
     assert normalize_domain(raw[2]) == "supabase.com"
+    assert normalize_domain("https://user:pass@www.postman.com:8443/docs") == "postman.com"
     assert deduplicate_domains(raw) == ["postman.com", "supabase.com", "vapi.ai"]
+
+
+def test_is_safe_public_hostname_blocks_private_and_loopback_ips() -> None:
+    from lead_enrichment.config import is_safe_public_hostname
+
+    assert is_safe_public_hostname("postman.com") is True
+    assert is_safe_public_hostname("localhost") is False
+    assert is_safe_public_hostname("127.0.0.1") is False
+    assert is_safe_public_hostname("169.254.169.254") is False
+    assert is_safe_public_hostname("10.0.0.1") is False
+    assert is_safe_public_hostname("192.168.1.5") is False
 
 
 def test_telemetry_allows_none_tokens_without_fabrication() -> None:

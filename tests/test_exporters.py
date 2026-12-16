@@ -113,3 +113,37 @@ def test_exporters_write_valid_json_csv_and_escaped_html(tmp_path: Path) -> None
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_text
     assert "acme.ai" in html_text
     assert "broken.test" in html_text
+
+
+def test_exporters_block_javascript_href_and_csv_formula_injection(tmp_path: Path) -> None:
+    evil = CompanyIntelligence(
+        domain="evil.test",
+        normalized_url="https://evil.test",
+        status="partial",
+        company_name="=CMD('calc')",
+        company_overview="+1+1",
+        target_audience_icp="@SUM(A1:A2)",
+        contact_points=[
+            ContactPoint(
+                email="hi@evil.test",
+                label="general",
+                source_url="javascript:alert(1)",
+                supporting_excerpt="hi@evil.test",
+                verified=True,
+            )
+        ],
+        confidence_score=0.4,
+        telemetry=DomainTelemetry(duration_s=0.5),
+    )
+    report = build_run_report([evil], replay_mode="off")
+    csv_path = export_csv(report, tmp_path / "out.csv")
+    html_path = export_html_report(report, tmp_path / "rep.html")
+
+    with csv_path.open("r", encoding="utf-8", newline="") as f:
+        row = next(csv.DictReader(f))
+    assert row["company_name"].startswith("'=")
+    assert row["company_overview"].startswith("'+")
+    assert row["target_audience_icp"].startswith("'@")
+
+    html_text = html_path.read_text(encoding="utf-8")
+    assert "javascript:alert(1)" not in html_text

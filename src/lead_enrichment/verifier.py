@@ -75,6 +75,33 @@ def _name_in_corpus(name: str, corpus_texts: list[str]) -> bool:
     return any(all(tok in text for tok in tokens) for text in corpus_texts)
 
 
+def _role_corroborated_in_text(role: str, text: str) -> bool:
+    """Check whether a leadership role or equivalent title appears in the source text."""
+    role_low = role.lower()
+    synonyms = {
+        "ceo": ("ceo", "chief executive"),
+        "chief executive officer": ("ceo", "chief executive"),
+        "cto": ("cto", "chief technology"),
+        "chief technology officer": ("cto", "chief technology"),
+        "coo": ("coo", "chief operating"),
+        "cfo": ("cfo", "chief financial"),
+        "co-founder": ("co-founder", "cofounder", "founder"),
+        "founder": ("founder", "co-founder", "cofounder"),
+    }
+    for key, alts in synonyms.items():
+        if key in role_low and any(alt in text for alt in alts):
+            return True
+
+    role_tokens = [
+        t
+        for t in re.findall(r"[a-z0-9]+", role_low)
+        if len(t) >= 2 and t not in ("of", "and", "the", "at", "in")
+    ]
+    if not role_tokens:
+        return False
+    return any(re.search(rf"\b{re.escape(tok)}\b", text) for tok in role_tokens)
+
+
 def verify_and_score(
     domain: str,
     normalized_url: str,
@@ -89,6 +116,7 @@ def verify_and_score(
     """Verify extracted entities/excerpts against crawled evidence and compute independent scores."""
     warnings = list(telemetry.warnings)
     corpus_by_url: dict[str, str] = {}
+    emails_by_url: dict[str, set[str]] = {}
     all_corpus_texts: list[str] = []
     known_emails: dict[str, str] = {}
     known_linkedin_urls: set[str] = set()
@@ -96,7 +124,11 @@ def verify_and_score(
     for page in pages:
         ld_blob = json.dumps(page.json_ld_objects[:5], ensure_ascii=False) if page.json_ld_objects else ""
         page_blob = _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)} {ld_blob}")
+        canon_url = page.url.strip().rstrip("/")
         corpus_by_url[page.url] = page_blob
+        corpus_by_url[canon_url] = page_blob
+        emails_by_url[page.url] = {e.lower() for e in page.emails}
+        emails_by_url[canon_url] = {e.lower() for e in page.emails}
         all_corpus_texts.append(page_blob)
         for email in page.emails:
             known_emails.setdefault(email.lower(), page.url)
@@ -107,7 +139,9 @@ def verify_and_score(
 
     for snip in search_snippets:
         snip_blob = _norm_ws(f"{snip.title} {snip.content}")
+        canon_snip = snip.url.strip().rstrip("/")
         corpus_by_url[snip.url] = snip_blob
+        corpus_by_url[canon_snip] = snip_blob
         all_corpus_texts.append(snip_blob)
         norm_li = _norm_linkedin(snip.url)
         if norm_li:
@@ -169,7 +203,18 @@ def verify_and_score(
             elif m.linkedin_url:
                 warnings.append(f"Cleared unverified LinkedIn URL for {m.name}")
 
-            verified_entities += 1
+            source_key = m.source_url.strip().rstrip("/")
+            source_blob = corpus_by_url.get(m.source_url) or corpus_by_url.get(source_key)
+            role_ok = (
+                _role_corroborated_in_text(m.role, source_blob)
+                if source_blob is not None
+                else any(_role_corroborated_in_text(m.role, t) for t in all_corpus_texts)
+            )
+            if role_ok:
+                verified_entities += 1
+            else:
+                warnings.append(f"Role uncorroborated at source for {m.name}: {m.role}")
+
             key = m.name.strip().lower()
             leaders_by_key[key] = len(verified_leaders)
             verified_leaders.append(
@@ -180,7 +225,7 @@ def verify_and_score(
                     source_url=m.source_url,
                     supporting_excerpt=m.supporting_excerpt,
                     discovery_method="website",
-                    verified=True,
+                    verified=role_ok,
                 )
             )
 
@@ -205,22 +250,31 @@ def verify_and_score(
         else:
             warnings.append(f"Dropped unverified search leader: {s_leader.name}")
 
-    # 3. Verify FieldProvenance excerpts
+    # 3. Verify FieldProvenance excerpts strictly against the cited source_url
     verified_provenance: list[FieldProvenance] = []
     if draft is not None:
         for item in draft.provenance:
-            target_corpora = (
-                [corpus_by_url[item.source_url]]
-                if item.source_url in corpus_by_url
-                else all_corpus_texts
-            )
-            matched, method = _excerpt_matches_corpus(item.supporting_excerpt, target_corpora)
-            if not matched and target_corpora != all_corpus_texts:
-                matched, method = _excerpt_matches_corpus(item.supporting_excerpt, all_corpus_texts)
+            src_key = item.source_url.strip().rstrip("/")
+            cited_text = corpus_by_url.get(item.source_url) or corpus_by_url.get(src_key)
+            if cited_text is None:
+                verified_provenance.append(
+                    item.model_copy(verified=False, verification_method="uncited_source_url")
+                    if False
+                    else item.model_copy(
+                        update={"verified": False, "verification_method": "uncited_source_url"}
+                    )
+                )
+                continue
+
+            matched, method = _excerpt_matches_corpus(item.supporting_excerpt, [cited_text])
             if not matched and item.field_name == "contact_points":
+                cited_emails = emails_by_url.get(item.source_url) or emails_by_url.get(src_key) or set()
                 excerpt_low = item.supporting_excerpt.lower()
-                if any(c.email in excerpt_low for c in verified_contacts):
+                if any(email in excerpt_low for email in cited_emails):
                     matched, method = True, "verified_email_match"
+            if not matched:
+                method = "source_url_mismatch"
+
             verified_provenance.append(
                 item.model_copy(update={"verified": matched, "verification_method": method})
             )

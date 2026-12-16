@@ -3,8 +3,27 @@ from __future__ import annotations
 import csv
 import html
 from pathlib import Path
+from urllib.parse import urlparse
 
 from lead_enrichment.models import CompanyIntelligence, RunReport
+
+
+def _csv_safe(value: object) -> str:
+    """Neutralize spreadsheet formula-injection prefixes in exported CSV text cells."""
+    text = str(value if value is not None else "")
+    if text and text[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return f"'{text}"
+    return text
+
+
+def _safe_http_url(url: str | None) -> str:
+    """Restrict HTML report anchor hrefs to http/https schemes."""
+    if not url:
+        return "#"
+    parsed = urlparse(url.strip())
+    if parsed.scheme.lower() in ("http", "https"):
+        return url.strip()
+    return "#"
 
 
 def export_json(report: RunReport, path: Path) -> Path:
@@ -51,13 +70,13 @@ def export_csv(report: RunReport, path: Path) -> Path:
             )
             writer.writerow(
                 {
-                    "domain": item.domain,
-                    "status": item.status,
-                    "company_name": item.company_name or "",
-                    "company_overview": item.company_overview or "",
-                    "target_audience_icp": item.target_audience_icp or "",
-                    "contact_emails": emails,
-                    "leadership_summary": leaders,
+                    "domain": _csv_safe(item.domain),
+                    "status": _csv_safe(item.status),
+                    "company_name": _csv_safe(item.company_name or ""),
+                    "company_overview": _csv_safe(item.company_overview or ""),
+                    "target_audience_icp": _csv_safe(item.target_audience_icp or ""),
+                    "contact_emails": _csv_safe(emails),
+                    "leadership_summary": _csv_safe(leaders),
                     "confidence_score": item.confidence_score,
                     "completeness_score": item.confidence_breakdown.completeness_score,
                     "reliability_score": item.confidence_breakdown.reliability_score,
@@ -70,7 +89,7 @@ def export_csv(report: RunReport, path: Path) -> Path:
                     ),
                     "search_calls": item.telemetry.search_calls,
                     "duration_s": item.telemetry.duration_s,
-                    "errors": " | ".join(item.errors),
+                    "errors": _csv_safe(" | ".join(item.errors)),
                 }
             )
     return path
@@ -83,14 +102,14 @@ def _esc(value: object) -> str:
 def _render_domain_card(item: CompanyIntelligence) -> str:
     contacts_html = "".join(
         f"<li><code>{_esc(c.email)}</code> ({_esc(c.label)}) — "
-        f"<a href='{_esc(c.source_url)}'>source</a></li>"
+        f"<a href='{_esc(_safe_http_url(c.source_url))}'>source</a></li>"
         for c in item.contact_points
     ) or "<li><em>None verified</em></li>"
 
     leaders_html = "".join(
         f"<li><strong>{_esc(m.name)}</strong> — {_esc(m.role)} "
         + (
-            f"(<a href='{_esc(m.linkedin_url)}'>LinkedIn</a>, via {_esc(m.discovery_method)})"
+            f"(<a href='{_esc(_safe_http_url(m.linkedin_url))}'>LinkedIn</a>, via {_esc(m.discovery_method)})"
             if m.linkedin_url
             else f"(no LinkedIn URL, via {_esc(m.discovery_method)})"
         )

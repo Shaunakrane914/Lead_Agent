@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlparse
@@ -43,12 +44,31 @@ def normalize_domain(raw: str) -> str:
     if "://" not in cleaned:
         cleaned = f"https://{cleaned}"
     parsed = urlparse(cleaned)
-    host = (parsed.netloc or parsed.path.split("/")[0]).strip().lower()
-    if ":" in host:
-        host = host.split(":", 1)[0]
+    host = (parsed.hostname or parsed.path.split("/")[0]).strip().lower()
     if host.startswith("www."):
         host = host[4:]
     return host.rstrip(".")
+
+
+def is_safe_public_hostname(host: str) -> bool:
+    """Reject localhost, loopback, link-local, and private network targets (SSRF protection)."""
+    norm = normalize_domain(host)
+    if not norm or norm in ("localhost", "ip6-localhost"):
+        return False
+    if norm.endswith((".local", ".internal", ".localhost")):
+        return False
+    try:
+        ip = ipaddress.ip_address(norm)
+    except ValueError:
+        return True
+    return not (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+    )
 
 
 def deduplicate_domains(domains: list[str]) -> list[str]:

@@ -6,12 +6,18 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from lead_enrichment.config import ReplayMode, Settings, normalize_domain
+from lead_enrichment.config import (
+    ReplayMode,
+    Settings,
+    is_safe_public_hostname,
+    normalize_domain,
+)
 
 BOT_BLOCK_MARKERS = (
     "verify you are human",
@@ -163,6 +169,15 @@ class PlaywrightCrawler:
             status_code = response.status if response is not None else None
             html = await page.content()
             final_url = page.url or url
+            final_host = urlparse(final_url).hostname or ""
+            if final_host and not is_safe_public_hostname(final_host):
+                return CrawlPageResult(
+                    url=url,
+                    final_url=final_url,
+                    status_code=status_code,
+                    error_type="blocked",
+                    error_message=f"Blocked redirect to private or non-public host: {final_host}",
+                )
             error_type = classify_http_status(status_code, html)
             error_msg = f"HTTP {status_code}" if error_type else None
             if error_type == "blocked":
@@ -183,6 +198,15 @@ class PlaywrightCrawler:
 
     async def fetch_page(self, domain: str, url: str) -> CrawlPageResult:
         """Fetch a URL using replay cache if configured, otherwise Playwright with backoff."""
+        target_host = urlparse(url).hostname or domain
+        if not is_safe_public_hostname(target_host):
+            return CrawlPageResult(
+                url=url,
+                final_url=url,
+                error_type="blocked",
+                error_message=f"Blocked private or non-public target host: {target_host}",
+            )
+
         if self.settings.replay_mode in (ReplayMode.HTML, ReplayMode.FULL):
             cached = self.load_cached_page(domain, url)
             if cached is not None:

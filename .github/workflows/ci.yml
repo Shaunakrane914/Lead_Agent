@@ -17,8 +17,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install ruff
-          pip install -e . --no-deps
+          pip install -e ".[dev]"
       - name: Lint with ruff
         run: ruff check src tests eval
       - name: Run regression and replay test suite

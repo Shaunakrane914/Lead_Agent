@@ -270,3 +270,52 @@ def test_verifier_calibrates_confidence_below_one_without_executive_or_when_erro
     assert res.confidence_score < 0.92
     assert res.confidence_breakdown.completeness_score < 1.0
     assert res.confidence_breakdown.reliability_score < 1.0
+
+
+def test_verifier_enforces_source_specific_provenance_and_role_corroboration() -> None:
+    home = clean_html(
+        "https://acme.ai",
+        "<html><body><main><p>Acme builds APIs. Jane Doe is mentioned in passing.</p></main></body></html>",
+    )
+    pricing = clean_html(
+        "https://acme.ai/pricing",
+        "<html><body><main><p>Simple transparent pricing for teams.</p></main></body></html>",
+    )
+    draft = ExtractedIntelDraft(
+        company_name="Acme",
+        company_overview="Acme builds APIs. Simple.",
+        target_audience_icp="Teams",
+        leadership=[
+            ExtractedLeaderDraft(
+                name="Jane Doe",
+                role="Chief Executive Officer",
+                source_url="https://acme.ai",
+                supporting_excerpt="Jane Doe is mentioned in passing.",
+            )
+        ],
+        provenance=[
+            # Excerpt exists on home, NOT on cited pricing page -> must NOT verify!
+            FieldProvenance(
+                field_name="company_overview",
+                value_summary="Acme builds APIs.",
+                source_url="https://acme.ai/pricing",
+                supporting_excerpt="Acme builds APIs.",
+                verified=False,
+                verification_method="pending",
+            )
+        ],
+    )
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[home, pricing],
+        draft=draft,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=1.0),
+        errors=[],
+        home_succeeded=True,
+    )
+    assert res.provenance[0].verified is False
+    assert res.provenance[0].verification_method == "source_url_mismatch"
+    assert res.leadership[0].verified is False

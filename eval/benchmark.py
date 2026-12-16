@@ -23,18 +23,24 @@ class DomainEvalResult(BaseModel):
     confidence_score: float
     duration_s: float
     estimated_cost_usd: float | None = None
-    domain_accuracy: float
+    domain_benchmark_score: float
 
 
 class EvaluationSummary(BaseModel):
     evaluated_domains: int
-    overall_accuracy: float
+    weighted_benchmark_score: float
     avg_overview_score: float
     avg_icp_score: float
     avg_leadership_recall: float
     avg_leadership_precision: float
+    avg_linkedin_validity: float
+    avg_contact_validity: float
     avg_provenance_validity: float
-    resilience_rate: float
+    input_to_output_completion_rate: float
+    successful_enrichment_rate: float
+    partial_recovery_rate: float
+    failure_rate: float
+    unhandled_exception_rate: float
     total_duration_s: float = 0.0
     total_llm_calls: int = 0
     total_search_calls: int = 0
@@ -60,7 +66,6 @@ def _leader_matches(extracted_name: str, known_name: str) -> bool:
     kn = known_name.lower().strip()
     if kn in ext or ext in kn:
         return True
-    # Handle abbreviated last names like "Jordan D" vs "Jordan Dearsley"
     ext_parts = ext.split()
     kn_parts = kn.split()
     return (
@@ -74,8 +79,9 @@ def _leader_matches(extracted_name: str, known_name: str) -> bool:
 def evaluate_results(
     results: list[CompanyIntelligence],
     ground_truth: dict[str, dict[str, Any]],
+    expected_input_domains: int | None = None,
 ) -> EvaluationSummary:
-    """Measure factual accuracy, precision/recall, evidence validity, cost, and resilience."""
+    """Measure weighted benchmark scores, separated LinkedIn/contact validity, and true resilience rates."""
     domain_evals: list[DomainEvalResult] = []
     matched_items: list[CompanyIntelligence] = []
 
@@ -107,15 +113,18 @@ def evaluate_results(
             lead_precision = 1.0 if item.leadership else 0.0
 
         li_members = [m for m in item.leadership if m.linkedin_url]
-        li_validity = (
-            round(
-                sum(1 for m in li_members if "linkedin.com/in/" in (m.linkedin_url or "").lower())
-                / len(li_members),
-                4,
-            )
-            if li_members
-            else 0.0
-        )
+        if li_members:
+            valid_li = 0
+            for m in li_members:
+                is_profile = "linkedin.com/in/" in (m.linkedin_url or "").lower()
+                matches_person = (
+                    any(_leader_matches(m.name, k) for k in known_leaders) if known_leaders else True
+                )
+                if is_profile and matches_person:
+                    valid_li += 1
+            li_validity = round(valid_li / len(li_members), 4)
+        else:
+            li_validity = 0.0
 
         prov_validity = (
             round(sum(1 for p in item.provenance if p.verified) / len(item.provenance), 4)
@@ -135,12 +144,13 @@ def evaluate_results(
             contact_validity = 0.0
 
         lead_f1_like = 0.5 * lead_recall + 0.5 * lead_precision
-        domain_acc = round(
-            0.30 * ov_score
+        domain_score = round(
+            0.25 * ov_score
             + 0.20 * icp_score
             + 0.20 * lead_f1_like
             + 0.15 * prov_validity
-            + 0.15 * max(li_validity, contact_validity),
+            + 0.10 * li_validity
+            + 0.10 * contact_validity,
             4,
         )
 
@@ -158,24 +168,31 @@ def evaluate_results(
                 confidence_score=item.confidence_score,
                 duration_s=item.telemetry.duration_s,
                 estimated_cost_usd=item.telemetry.estimated_cost_usd,
-                domain_accuracy=domain_acc,
+                domain_benchmark_score=domain_score,
             )
         )
 
     n = len(domain_evals)
-    if n == 0:
+    total_out = len(results)
+    expected_total = expected_input_domains if expected_input_domains and expected_input_domains > 0 else total_out
+    if n == 0 or total_out == 0:
         return EvaluationSummary(
             evaluated_domains=0,
-            overall_accuracy=0.0,
+            weighted_benchmark_score=0.0,
             avg_overview_score=0.0,
             avg_icp_score=0.0,
             avg_leadership_recall=0.0,
             avg_leadership_precision=0.0,
+            avg_linkedin_validity=0.0,
+            avg_contact_validity=0.0,
             avg_provenance_validity=0.0,
-            resilience_rate=0.0,
+            input_to_output_completion_rate=0.0,
+            successful_enrichment_rate=0.0,
+            partial_recovery_rate=0.0,
+            failure_rate=0.0,
+            unhandled_exception_rate=0.0,
         )
 
-    resilience = sum(1 for r in results if r.status in ("success", "partial", "failed")) / len(results)
     cost_vals = [
         r.telemetry.estimated_cost_usd
         for r in matched_items
@@ -183,13 +200,26 @@ def evaluate_results(
     ]
     return EvaluationSummary(
         evaluated_domains=n,
-        overall_accuracy=round(sum(d.domain_accuracy for d in domain_evals) / n, 4),
+        weighted_benchmark_score=round(sum(d.domain_benchmark_score for d in domain_evals) / n, 4),
         avg_overview_score=round(sum(d.overview_keyword_score for d in domain_evals) / n, 4),
         avg_icp_score=round(sum(d.icp_keyword_score for d in domain_evals) / n, 4),
         avg_leadership_recall=round(sum(d.leadership_recall for d in domain_evals) / n, 4),
         avg_leadership_precision=round(sum(d.leadership_precision for d in domain_evals) / n, 4),
+        avg_linkedin_validity=round(sum(d.linkedin_validity_rate for d in domain_evals) / n, 4),
+        avg_contact_validity=round(sum(d.contact_domain_validity for d in domain_evals) / n, 4),
         avg_provenance_validity=round(sum(d.provenance_validity_rate for d in domain_evals) / n, 4),
-        resilience_rate=round(resilience, 4),
+        input_to_output_completion_rate=round(min(1.0, total_out / expected_total), 4),
+        successful_enrichment_rate=round(
+            sum(1 for r in results if r.status == "success") / total_out, 4
+        ),
+        partial_recovery_rate=round(
+            sum(1 for r in results if r.status == "partial") / total_out, 4
+        ),
+        failure_rate=round(sum(1 for r in results if r.status == "failed") / total_out, 4),
+        unhandled_exception_rate=round(
+            sum(1 for r in results if any("unhandled" in e.lower() for e in r.errors)) / total_out,
+            4,
+        ),
         total_duration_s=round(sum(r.telemetry.duration_s for r in matched_items), 3),
         total_llm_calls=sum(r.telemetry.llm_calls for r in matched_items),
         total_search_calls=sum(r.telemetry.search_calls for r in matched_items),
@@ -210,7 +240,11 @@ def main() -> int:
 
     report = RunReport.model_validate_json(args.input.read_text(encoding="utf-8"))
     gt = load_ground_truth(args.ground_truth)
-    summary = evaluate_results(report.results, gt)
+    summary = evaluate_results(
+        report.results,
+        gt,
+        expected_input_domains=report.run_metadata.total_domains,
+    )
     payload = summary.model_dump_json(indent=2)
     print(payload)
     if args.out is not None:
