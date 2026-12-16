@@ -80,3 +80,28 @@ def test_crawler_retries_transient_errors_and_does_not_retry_404(tmp_path: Path)
     assert ok.status_code == 200
     assert calls == 3  # 2 attempts for https://acme.ai + 1 attempt (no retry) for 404
     assert missing.error_type == "not_found"
+
+
+def test_crawler_retries_playwright_native_timeout_error(tmp_path: Path) -> None:
+    from playwright.async_api import TimeoutError as PlaywrightTimeoutError
+
+    calls = 0
+
+    async def pw_flaky_fetcher(url: str) -> CrawlPageResult:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise PlaywrightTimeoutError("Page.goto: Timeout 20000ms exceeded.")
+        return CrawlPageResult(url=url, final_url=url, status_code=200, html="<html>OK</html>")
+
+    settings = Settings(_env_file=None, cache_dir=tmp_path)
+    crawler = PlaywrightCrawler(settings, fetcher_override=pw_flaky_fetcher)
+
+    async def _run() -> CrawlPageResult:
+        async with crawler:
+            return await crawler.fetch_page("acme.ai", "https://acme.ai")
+
+    res = asyncio.run(_run())
+    assert res.status_code == 200
+    assert res.retries == 1
+    assert calls == 2

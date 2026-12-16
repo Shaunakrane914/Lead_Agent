@@ -53,6 +53,33 @@ def _normalize_linkedin_profile_url(raw_url: str) -> str | None:
     return urlunparse(("https", "www.linkedin.com", path, "", "", ""))
 
 
+GENERIC_COMPANY_TOKENS = frozenset(
+    {
+        "inc",
+        "llc",
+        "ltd",
+        "corp",
+        "co",
+        "ai",
+        "io",
+        "app",
+        "api",
+        "dev",
+        "software",
+        "data",
+        "tech",
+        "labs",
+        "platform",
+        "cloud",
+        "group",
+        "hq",
+        "the",
+        "and",
+        "for",
+    }
+)
+
+
 def validate_linkedin_candidate(
     snippet: SearchSnippet,
     company_name: str | None,
@@ -68,22 +95,26 @@ def validate_linkedin_candidate(
     domain_stem = norm_domain.split(".")[0] if norm_domain else ""
 
     company_tokens: list[str] = []
-    if domain_stem and len(domain_stem) >= 2:
+    if domain_stem and (len(domain_stem) >= 3 or not company_name):
         company_tokens.append(domain_stem)
     if company_name:
         cleaned_co = re.sub(r"[^a-z0-9\s]", " ", company_name.lower()).strip()
-        if cleaned_co:
+        if cleaned_co and cleaned_co not in GENERIC_COMPANY_TOKENS:
             company_tokens.append(cleaned_co)
-            company_tokens.extend(t for t in cleaned_co.split() if len(t) >= 3)
+        for tok in cleaned_co.split():
+            if len(tok) >= 4 and tok not in GENERIC_COMPANY_TOKENS:
+                company_tokens.append(tok)
 
-    if not any(tok in haystack for tok in company_tokens):
+    if not any(re.search(rf"\b{re.escape(tok)}\b", haystack) for tok in company_tokens):
         return False
 
     if target_person:
         person_tokens = [
             tok for tok in re.sub(r"[^a-z0-9\s]", " ", target_person.lower()).split() if len(tok) >= 2
         ]
-        if person_tokens and not all(tok in haystack for tok in person_tokens):
+        if person_tokens and not all(
+            re.search(rf"\b{re.escape(tok)}\b", haystack) for tok in person_tokens
+        ):
             return False
 
     return True
@@ -252,9 +283,9 @@ class SearchEnricher:
             query = f'"{member.name}" "{company_label}" site:linkedin.com/in'
             search_calls += 1
             snippets = await self._search_with_fallback(norm_domain, query, warnings)
-            all_snippets.extend(snippets)
             for snip in snippets:
                 if validate_linkedin_candidate(snip, company_name, norm_domain, member.name):
+                    all_snippets.append(snip)
                     norm_li = _normalize_linkedin_profile_url(snip.url)
                     if norm_li:
                         updated_leaders[idx] = member.model_copy(
@@ -272,11 +303,12 @@ class SearchEnricher:
             query = f'"{company_label}" "{norm_domain}" founder OR CEO OR CTO site:linkedin.com/in'
             search_calls += 1
             snippets = await self._search_with_fallback(norm_domain, query, warnings)
-            all_snippets.extend(snippets)
+            validated_snippets = [
+                s for s in snippets if validate_linkedin_candidate(s, company_name, norm_domain)
+            ]
+            all_snippets.extend(validated_snippets)
             seen_names: set[str] = set()
-            for snip in snippets:
-                if not validate_linkedin_candidate(snip, company_name, norm_domain):
-                    continue
+            for snip in validated_snippets:
                 name, role = parse_linkedin_title(snip.title)
                 norm_li = _normalize_linkedin_profile_url(snip.url)
                 if name and norm_li and name.lower() not in seen_names:
@@ -293,24 +325,32 @@ class SearchEnricher:
                         )
                     )
 
-            if not updated_leaders and snippets and self.llm_client is not None:
+            if not updated_leaders and validated_snippets and self.llm_client is not None:
+                valid_li_urls = {
+                    u
+                    for u in (_normalize_linkedin_profile_url(s.url) for s in validated_snippets)
+                    if u is not None
+                }
                 try:
                     draft, metrics = await self.llm_client.extract_from_search_snippets(
                         norm_domain,
                         company_name,
-                        [s.model_dump() for s in snippets],
+                        [s.model_dump() for s in validated_snippets],
                     )
                     llm_metrics.append(metrics)
                     for item in draft.leadership:
+                        norm_li = _normalize_linkedin_profile_url(item.linkedin_url or "")
+                        if norm_li not in valid_li_urls:
+                            norm_li = None
                         updated_leaders.append(
                             LeadershipMember(
                                 name=item.name,
                                 role=item.role,
-                                linkedin_url=_normalize_linkedin_profile_url(item.linkedin_url or ""),
+                                linkedin_url=norm_li,
                                 source_url=item.source_url,
                                 supporting_excerpt=item.supporting_excerpt,
-                                discovery_method=snippets[0].provider,
-                                verified=False,
+                                discovery_method=validated_snippets[0].provider,
+                                verified=norm_li is not None,
                             )
                         )
                 except Exception as exc:
@@ -345,15 +385,18 @@ class SearchEnricher:
         all_snippets.extend(overview_snips)
 
         leaders: list[LeadershipMember] = []
+        validated_li_urls: set[str] = set()
         if search_calls < max_calls:
             li_query = f'"{norm_domain}" founder OR CEO site:linkedin.com/in'
             search_calls += 1
             li_snips = await self._search_with_fallback(norm_domain, li_query, warnings)
-            all_snippets.extend(li_snips)
             for snip in li_snips:
                 if validate_linkedin_candidate(snip, None, norm_domain):
+                    all_snippets.append(snip)
                     name, role = parse_linkedin_title(snip.title)
                     norm_li = _normalize_linkedin_profile_url(snip.url)
+                    if norm_li:
+                        validated_li_urls.add(norm_li)
                     if name and norm_li:
                         leaders.append(
                             LeadershipMember(
@@ -384,11 +427,14 @@ class SearchEnricher:
                 fallback_icp = draft.target_audience_icp
                 if not leaders:
                     for item in draft.leadership:
+                        norm_li = _normalize_linkedin_profile_url(item.linkedin_url or "")
+                        if norm_li not in validated_li_urls:
+                            norm_li = None
                         leaders.append(
                             LeadershipMember(
                                 name=item.name,
                                 role=item.role,
-                                linkedin_url=_normalize_linkedin_profile_url(item.linkedin_url or ""),
+                                linkedin_url=norm_li,
                                 source_url=item.source_url,
                                 supporting_excerpt=item.supporting_excerpt,
                                 discovery_method=all_snippets[0].provider,

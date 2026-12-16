@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -8,7 +8,7 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class ReplayMode(str, Enum):
+class ReplayMode(StrEnum):
     """Controls whether cached HTML or full offline artifacts are replayed."""
 
     OFF = "off"

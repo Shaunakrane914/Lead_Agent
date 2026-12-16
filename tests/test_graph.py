@@ -240,3 +240,88 @@ def test_graph_budget_exhaustion_stops_gracefully(tmp_path: Path) -> None:
     assert res.telemetry.budget_exhausted is True
     assert res.telemetry.llm_calls == 1
     assert res.company_name == "Acme"
+
+
+def test_graph_timeout_mid_run_preserves_partial_state_and_telemetry(tmp_path: Path) -> None:
+    async def fast_fetcher(url: str) -> CrawlPageResult:
+        return CrawlPageResult(
+            url=url,
+            final_url=url,
+            status_code=200,
+            html="<html><body><main><p>Acme builds APIs for engineers.</p></main></body></html>",
+        )
+
+    async def gemini_mock(sys_p: str, usr_p: str) -> ProviderResponse:
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. For engineers.", '
+                '"target_audience_icp": "Engineers", "contact_points": [], "leadership": [], '
+                '"provenance": [{"field_name": "company_overview", "value_summary": "APIs", '
+                '"source_url": "https://acme.ai", "supporting_excerpt": "Acme builds APIs for engineers."}]}'
+            ),
+            provider="gemini",
+            model="gemini-2.5-flash",
+            input_tokens=210,
+            output_tokens=70,
+        )
+
+    async def slow_tavily(query: str) -> list[SearchSnippet]:
+        await asyncio.sleep(0.8)
+        return []
+
+    base_settings = Settings(
+        _env_file=None,
+        gemini_api_key="k",
+        tavily_api_key="t",
+        max_pages_per_domain=4,
+        max_search_calls=2,
+        cache_dir=tmp_path,
+    )
+    settings = base_settings.model_copy(update={"domain_timeout_s": 0.25})
+    crawler = PlaywrightCrawler(settings, fetcher_override=fast_fetcher)
+    llm = LLMClient(settings, gemini_caller=gemini_mock)
+    search = SearchEnricher(settings, llm_client=llm, tavily_caller=slow_tavily)
+
+    res = asyncio.run(enrich_domain("acme.ai", settings, crawler, llm, search))
+    assert res.telemetry.budget_exhausted is True
+    assert res.company_name == "Acme"
+    assert res.telemetry.pages_succeeded >= 1
+    assert res.telemetry.input_tokens == 210
+    assert res.status in ("partial", "success")
+
+
+def test_graph_page_and_search_budget_exhaustion_sets_flag(tmp_path: Path) -> None:
+    async def site_fetcher(url: str) -> CrawlPageResult:
+        return CrawlPageResult(
+            url=url,
+            final_url=url,
+            status_code=200,
+            html="<html><body><a href='/team'>Team</a><main><p>Acme builds APIs.</p></main></body></html>",
+        )
+
+    async def gemini_no_leaders(sys_p: str, usr_p: str) -> ProviderResponse:
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
+                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], "provenance": []}'
+            ),
+            provider="gemini",
+            model="gemini-2.5-flash",
+            input_tokens=100,
+            output_tokens=40,
+        )
+
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="k",
+        max_pages_per_domain=1,
+        max_search_calls=0,
+        enable_search_fallback=False,
+        cache_dir=tmp_path,
+    )
+    crawler = PlaywrightCrawler(settings, fetcher_override=site_fetcher)
+    llm = LLMClient(settings, gemini_caller=gemini_no_leaders)
+    search = SearchEnricher(settings, llm_client=llm)
+
+    res = asyncio.run(enrich_domain("acme.ai", settings, crawler, llm, search))
+    assert res.telemetry.budget_exhausted is True

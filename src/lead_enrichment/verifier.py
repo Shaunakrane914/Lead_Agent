@@ -111,13 +111,6 @@ def verify_and_score(
         if norm_li:
             known_linkedin_urls.add(norm_li)
 
-    for leader in search_leaders:
-        norm_li = _norm_linkedin(leader.linkedin_url)
-        if norm_li:
-            known_linkedin_urls.add(norm_li)
-        if leader.supporting_excerpt:
-            all_corpus_texts.append(_norm_ws(f"{leader.name} {leader.role} {leader.supporting_excerpt}"))
-
     proposed_entities = 0
     verified_entities = 0
 
@@ -202,11 +195,13 @@ def verify_and_score(
                         "discovery_method": s_leader.discovery_method,
                     }
                 )
-        elif _name_in_corpus(s_leader.name, all_corpus_texts) or s_leader.verified:
+        elif s_leader.verified or _name_in_corpus(s_leader.name, all_corpus_texts):
             leaders_by_key[key] = len(verified_leaders)
             verified_leaders.append(
                 s_leader.model_copy(update={"linkedin_url": kept_li, "verified": True})
             )
+        else:
+            warnings.append(f"Dropped unverified search leader: {s_leader.name}")
 
     # 3. Verify FieldProvenance excerpts
     verified_provenance: list[FieldProvenance] = []

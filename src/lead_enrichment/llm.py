@@ -88,23 +88,38 @@ class _CachedLLMPayload(BaseModel):
 ProviderCaller = Callable[[str, str], Awaitable[ProviderResponse]]
 
 
+def _escape_untrusted_text(text: str) -> str:
+    """Escape delimiter tags so untrusted web/search text cannot close prompt containers."""
+    return re.sub(
+        r"<(/?)untrusted_(web|search)_content",
+        r"&lt;\1untrusted_\2_content",
+        text,
+        flags=re.IGNORECASE,
+    )
+
+
+def _escape_attr(value: str) -> str:
+    return value.replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
+
 def parse_json_payload(raw_text: str) -> ExtractedIntelDraft:
-    """Strip optional markdown code fences and validate against ExtractedIntelDraft."""
+    """Parse JSON first, falling back to markdown code-fence stripping only if needed."""
     text = raw_text.strip()
-    fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
-    if fence_match:
-        text = fence_match.group(1).strip()
-
-    if not text.startswith("{"):
-        start = text.find("{")
-        end = text.rfind("}")
-        if start != -1 and end != -1 and end > start:
-            text = text[start : end + 1]
-
+    data: Any = None
     try:
         data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"Malformed LLM JSON: {exc}") from exc
+    except json.JSONDecodeError:
+        fence_match = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, re.IGNORECASE)
+        candidate = fence_match.group(1).strip() if fence_match else text
+        if not candidate.startswith("{"):
+            start = candidate.find("{")
+            end = candidate.rfind("}")
+            if start != -1 and end != -1 and end > start:
+                candidate = candidate[start : end + 1]
+        try:
+            data = json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"Malformed LLM JSON: {exc}") from exc
 
     try:
         return ExtractedIntelDraft.model_validate(data)
@@ -125,14 +140,16 @@ def _build_pages_prompt(domain: str, pages: list[CleanedPage], max_chars: int = 
             ld_compact = json.dumps(page.json_ld_objects[:3], ensure_ascii=False)[:1500]
             signals.append(f"JSON-LD metadata: {ld_compact}")
 
-        signal_block = "\n".join(signals)
-        body = page.markdown[: max(500, max_chars - used)]
+        signal_block = _escape_untrusted_text("\n".join(signals))
+        body = _escape_untrusted_text(page.markdown[: max(500, max_chars - used)])
+        safe_url = _escape_attr(page.url)
+        safe_title = _escape_attr(page.title)
         chunk = (
-            f'<untrusted_web_content url="{page.url}" title="{page.title}">\n'
+            f'<untrusted_web_content url="{safe_url}" title="{safe_title}">\n'
             f"{signal_block}\n\n{body}\n"
             "</untrusted_web_content>\n"
         )
-        if used + len(chunk) > max_chars and sections:
+        if used + len(chunk) > max_chars and len(sections) > 1:
             break
         sections.append(chunk)
         used += len(chunk)
@@ -150,11 +167,10 @@ def _build_search_prompt(
         "<untrusted_search_content>",
     ]
     for item in snippets:
-        blocks.append(
-            f"- Title: {item.get('title', '')}\n"
-            f"  URL: {item.get('url', '')}\n"
-            f"  Snippet: {item.get('content', '')}"
-        )
+        title = _escape_untrusted_text(str(item.get("title", "")))
+        url = _escape_untrusted_text(str(item.get("url", "")))
+        content = _escape_untrusted_text(str(item.get("content", "")))
+        blocks.append(f"- Title: {title}\n  URL: {url}\n  Snippet: {content}")
     blocks.append("</untrusted_search_content>")
     return "\n".join(blocks)
 
@@ -234,7 +250,7 @@ class LLMClient:
 
     def _cache_path(self, domain: str, kind: str, prompt: str) -> Path:
         norm_domain = normalize_domain(domain)
-        digest = hashlib.sha256(f"{kind}:{prompt}".encode("utf-8")).hexdigest()[:16]
+        digest = hashlib.sha256(f"{kind}:{prompt}".encode()).hexdigest()[:16]
         return self.settings.cache_dir / norm_domain / "llm" / f"{digest}.json"
 
     async def _run_with_fallback(

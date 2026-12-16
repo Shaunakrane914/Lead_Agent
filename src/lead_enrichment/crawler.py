@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
@@ -136,7 +137,7 @@ class PlaywrightCrawler:
         path.parent.mkdir(parents=True, exist_ok=True)
         payload = result.model_copy(
             update={
-                "fetched_at": result.fetched_at or datetime.now(timezone.utc).isoformat(),
+                "fetched_at": result.fetched_at or datetime.now(UTC).isoformat(),
             }
         )
         path.write_text(payload.model_dump_json(indent=2), encoding="utf-8")
@@ -172,7 +173,7 @@ class PlaywrightCrawler:
                 error_type=error_type,
                 error_message=error_msg,
                 from_cache=False,
-                fetched_at=datetime.now(timezone.utc).isoformat(),
+                fetched_at=datetime.now(UTC).isoformat(),
             )
         finally:
             await page.close()
@@ -197,7 +198,9 @@ class PlaywrightCrawler:
             async for attempt in AsyncRetrying(
                 stop=stop_after_attempt(3),
                 wait=wait_exponential(multiplier=0.2, min=0.2, max=2.0),
-                retry=retry_if_exception_type((TimeoutError, OSError, _TransientFetchError)),
+                retry=retry_if_exception_type(
+                    (TimeoutError, OSError, _TransientFetchError, PlaywrightError)
+                ),
                 reraise=True,
             ):
                 with attempt:

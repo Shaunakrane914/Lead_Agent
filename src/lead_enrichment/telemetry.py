@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from lead_enrichment.models import CompanyIntelligence, RunMetadata, RunReport
 
@@ -32,7 +32,7 @@ def build_run_report(
     total_duration = round(sum(r.telemetry.duration_s for r in results), 3)
 
     metadata = RunMetadata(
-        generated_at=datetime.now(timezone.utc).isoformat(),
+        generated_at=datetime.now(UTC).isoformat(),
         replay_mode=replay_mode,
         total_domains=len(results),
         succeeded=succeeded,

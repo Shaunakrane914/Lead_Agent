@@ -367,19 +367,45 @@ def build_enrichment_graph(
         }
 
     def finalize_verified(state: AgentState) -> dict[str, Any]:
-        telemetry = _aggregate_telemetry(state)
+        budget_exhausted = state["budget_exhausted"]
+        draft = state["draft"]
+        missing = _compute_missing_fields(draft, state["pages"])
+        if missing and state["pages_attempted"] >= settings.max_pages_per_domain:
+            unvisited_for_missing = select_targeted_next_pages(
+                state["candidate_links"],
+                visited_urls=set(state["visited_urls"]),
+                missing_fields=missing,
+                max_links=1,
+            )
+            if unvisited_for_missing:
+                budget_exhausted = True
+
+        needs_search = (
+            draft is None
+            or not draft.leadership
+            or any(not m.linkedin_url for m in draft.leadership)
+        )
+        if (
+            needs_search
+            and _search_is_available(settings, search)
+            and state["search_calls"] >= settings.max_search_calls
+        ):
+            budget_exhausted = True
+
+        effective_state: AgentState = {**state, "budget_exhausted": budget_exhausted}
+        telemetry = _aggregate_telemetry(effective_state)
         intel = verify_and_score(
             domain=state["domain"],
             normalized_url=state["normalized_url"],
             pages=state["pages"],
-            draft=state["draft"],
+            draft=draft,
             search_leaders=state["search_leaders"],
             search_snippets=state["search_snippets"],
             telemetry=telemetry,
             errors=list(state["errors"]),
             home_succeeded=state["home_succeeded"],
         )
-        return {"result": intel}
+        return {"budget_exhausted": budget_exhausted, "result": intel}
 
     graph = StateGraph(AgentState)
     graph.add_node("crawl_home", crawl_home)
@@ -457,26 +483,35 @@ async def enrich_domain(
     }
 
     compiled = build_enrichment_graph(settings, crawler, llm, search)
+    latest_state: AgentState = dict(initial_state)  # type: ignore[assignment]
+
+    async def _run_stream() -> CompanyIntelligence | None:
+        async for state_snapshot in compiled.astream(initial_state, stream_mode="values"):
+            latest_state.update(state_snapshot)
+        return latest_state.get("result")
+
     try:
-        final_state = await asyncio.wait_for(
-            compiled.ainvoke(initial_state),
-            timeout=settings.domain_timeout_s,
-        )
-        result = final_state.get("result")
+        result = await asyncio.wait_for(_run_stream(), timeout=settings.domain_timeout_s)
         if result is not None:
             return result
     except TimeoutError:
-        duration_s = round(time.perf_counter() - started, 3)
-        return CompanyIntelligence(
-            domain=norm_domain,
-            normalized_url=normalized_url,
-            status="failed",
-            telemetry=DomainTelemetry(
-                duration_s=duration_s,
-                budget_exhausted=True,
-                warnings=["Domain execution timeout exceeded"],
-            ),
-            errors=[f"Domain exceeded timeout of {settings.domain_timeout_s}s"],
+        timeout_state: AgentState = {
+            **latest_state,
+            "budget_exhausted": True,
+            "warnings": [*latest_state["warnings"], "Domain execution timeout exceeded"],
+            "errors": [*latest_state["errors"], f"Domain exceeded timeout of {settings.domain_timeout_s}s"],
+        }
+        telemetry = _aggregate_telemetry(timeout_state)
+        return verify_and_score(
+            domain=timeout_state["domain"],
+            normalized_url=timeout_state["normalized_url"],
+            pages=timeout_state["pages"],
+            draft=timeout_state["draft"],
+            search_leaders=timeout_state["search_leaders"],
+            search_snippets=timeout_state["search_snippets"],
+            telemetry=telemetry,
+            errors=list(timeout_state["errors"]),
+            home_succeeded=timeout_state["home_succeeded"],
         )
     except Exception as exc:
         duration_s = round(time.perf_counter() - started, 3)
