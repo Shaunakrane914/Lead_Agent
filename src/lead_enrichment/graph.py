@@ -122,33 +122,49 @@ def build_enrichment_graph(
     async def crawl_home(state: AgentState) -> dict[str, Any]:
         url = state["normalized_url"]
         res = await crawler.fetch_page(state["domain"], url)
+        attempted = 1
+        retries = res.retries
+        visited_urls = [url]
+
+        # If bare apex domain fails with a network/TLS/timeout error, try https://www.<domain> once
+        if res.error_type in ("network", "timeout") and not state["domain"].startswith("www."):
+            www_url = f"https://www.{state['domain']}"
+            www_res = await crawler.fetch_page(state["domain"], www_url)
+            attempted += 1
+            retries += www_res.retries
+            visited_urls.append(www_url)
+            if www_res.error_type is None:
+                res = www_res
+
         warnings = list(state["warnings"])
         errors = list(state["errors"])
 
         if res.error_type is not None:
-            errors.append(f"Homepage {res.error_type}: {res.error_message or url}")
+            errors.append(f"Homepage {res.error_type}: {res.error_message or res.url}")
             return {
                 "home_succeeded": False,
-                "visited_urls": [url],
-                "pages_attempted": 1,
-                "crawl_retries": res.retries,
+                "visited_urls": visited_urls,
+                "pages_attempted": attempted,
+                "crawl_retries": retries,
                 "errors": errors,
             }
 
-        cleaned = clean_html(res.final_url or url, res.html)
+        cleaned = clean_html(res.final_url or res.url, res.html)
         if cleaned.injection_flags:
             warnings.append(f"Sanitized injection indicators on {cleaned.url}")
-        candidates = extract_internal_candidates(res.final_url or url, res.html)
+        candidates = extract_internal_candidates(res.final_url or res.url, res.html)
+        if res.final_url:
+            visited_urls.append(res.final_url)
         return {
             "home_succeeded": True,
-            "visited_urls": [url, res.final_url or url],
+            "visited_urls": visited_urls,
             "candidate_links": candidates,
             "pages": [cleaned],
-            "pages_attempted": 1,
+            "pages_attempted": attempted,
             "pages_succeeded": 1,
             "raw_html_tokens": cleaned.raw_html_tokens,
             "cleaned_markdown_tokens": cleaned.cleaned_tokens,
-            "crawl_retries": res.retries,
+            "crawl_retries": retries,
             "warnings": warnings,
         }
 

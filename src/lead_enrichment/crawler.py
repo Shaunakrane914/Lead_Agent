@@ -82,6 +82,7 @@ class PlaywrightCrawler:
         await self.close()
 
     async def close(self) -> None:
+        had_browser = self._playwright is not None or self._browser is not None or self._context is not None
         if self._context is not None:
             await self._context.close()
             self._context = None
@@ -91,6 +92,8 @@ class PlaywrightCrawler:
         if self._playwright is not None:
             await self._playwright.stop()
             self._playwright = None
+        if had_browser:
+            await asyncio.sleep(0.05)
 
     async def _ensure_context(self) -> Any:
         async with self._browser_lock:
