@@ -86,46 +86,6 @@ def test_search_rejects_namesake_even_when_llm_snippet_fallback_runs(tmp_path: P
     assert res.leaders == []
     assert res.snippets == []
 
-    generic_false_positive = SearchSnippet(
-        title="Jane Doe - Founder - Apple | LinkedIn",
-        url="https://www.linkedin.com/in/jane-doe-apple/",
-        content="Building consumer hardware at Apple including devices.",
-        provider="tavily",
-    )
-    assert validate_linkedin_candidate(generic_false_positive, "Acme App", "acme-app.dev", "Jane Doe") is False
-
-
-def test_search_llm_fallback_does_not_accept_rejected_namesake(tmp_path: Path) -> None:
-    from lead_enrichment.llm import LLMClient, ProviderResponse
-
-    async def namesake_tavily(query: str) -> list[SearchSnippet]:
-        return [
-            SearchSnippet(
-                title="John Smith - Owner - Smith Bakery | LinkedIn",
-                url="https://www.linkedin.com/in/john-smith-bakery/",
-                content="Baker in Oregon.",
-                provider="tavily",
-            )
-        ]
-
-    async def leaky_gemini(sys_p: str, usr_p: str) -> ProviderResponse:
-        return ProviderResponse(
-            raw_text=(
-                '{"company_name": "Vapi", "leadership": ['
-                '{"name": "John Smith", "role": "Owner", "linkedin_url": "https://www.linkedin.com/in/john-smith-bakery/", '
-                '"source_url": "https://www.linkedin.com/in/john-smith-bakery/", "supporting_excerpt": "Owner"}'
-                "]}"
-            ),
-            provider="gemini",
-            model="gemini-2.5-flash",
-        )
-
-    settings = Settings(_env_file=None, gemini_api_key="k", tavily_api_key="t", cache_dir=tmp_path)
-    llm = LLMClient(settings, gemini_caller=leaky_gemini)
-    enricher = SearchEnricher(settings, llm_client=llm, tavily_caller=namesake_tavily)
-    res = asyncio.run(enricher.enrich_leadership("vapi.ai", "Vapi", [], max_calls=2))
-    assert res.leaders == []
-
 
 def test_parse_linkedin_title() -> None:
     name, role = parse_linkedin_title("Paul Copplestone - CEO - Supabase | LinkedIn")

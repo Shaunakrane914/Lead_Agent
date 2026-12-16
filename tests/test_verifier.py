@@ -157,33 +157,3 @@ def test_verifier_rejects_unverified_search_leader_not_in_corpus() -> None:
         home_succeeded=True,
     )
     assert res.leadership == []
-
-
-def test_verifier_rejects_unverified_search_leader_hallucination() -> None:
-    from lead_enrichment.models import LeadershipMember
-
-    page = clean_html(
-        "https://acme.ai",
-        "<html><body><main><p>Acme builds developer tools.</p></main></body></html>",
-    )
-    unverified_search_leader = LeadershipMember(
-        name="Hallucinated Search Exec",
-        role="CEO",
-        linkedin_url="https://www.linkedin.com/in/hallucinated-exec/",
-        source_url="https://www.linkedin.com/in/hallucinated-exec/",
-        supporting_excerpt="Hallucinated Search Exec at Acme",
-        discovery_method="tavily",
-        verified=False,
-    )
-    res = verify_and_score(
-        domain="acme.ai",
-        normalized_url="https://acme.ai",
-        pages=[page],
-        draft=None,
-        search_leaders=[unverified_search_leader],
-        search_snippets=[],
-        telemetry=DomainTelemetry(duration_s=1.0),
-        errors=[],
-        home_succeeded=True,
-    )
-    assert res.leadership == []

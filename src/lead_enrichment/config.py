@@ -94,8 +94,8 @@ class Settings(BaseSettings):
     max_extract_retries: int = Field(default=2, ge=0, le=5)
     max_search_calls: int = Field(default=4, ge=0, le=15)
     max_tokens_per_domain: int = Field(default=60_000, ge=1_000)
-    domain_timeout_s: float = Field(default=120.0, gt=1.0)
-    request_timeout_s: float = Field(default=20.0, gt=1.0)
+    domain_timeout_s: float = Field(default=120.0, gt=0.05)
+    request_timeout_s: float = Field(default=20.0, gt=0.05)
 
     # Cache & Replay
     replay_mode: ReplayMode = Field(default=ReplayMode.OFF)
