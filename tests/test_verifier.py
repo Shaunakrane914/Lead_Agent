@@ -1,0 +1,132 @@
+from lead_enrichment.cleaner import clean_html
+from lead_enrichment.llm import ExtractedContactDraft, ExtractedIntelDraft, ExtractedLeaderDraft
+from lead_enrichment.models import DomainTelemetry, FieldProvenance
+from lead_enrichment.verifier import verify_and_score
+
+
+def test_verifier_drops_hallucinated_email_and_clears_unverified_linkedin() -> None:
+    page = clean_html(
+        "https://acme.ai",
+        (
+            "<html><body><main><h1>Acme</h1>"
+            "<p>Acme builds billing APIs for SaaS startups. Jane Doe is CEO.</p>"
+            "<a href='mailto:support@acme.ai'>Support</a>"
+            "</main></body></html>"
+        ),
+    )
+    draft = ExtractedIntelDraft(
+        company_name="Acme",
+        company_overview="Acme builds billing APIs. It serves SaaS startups.",
+        target_audience_icp="SaaS startups",
+        contact_points=[
+            ExtractedContactDraft(
+                email="support@acme.ai",
+                label="support",
+                source_url="https://acme.ai",
+                supporting_excerpt="support@acme.ai",
+            ),
+            ExtractedContactDraft(
+                email="hallucinated@acme.ai",
+                label="sales",
+                source_url="https://acme.ai",
+                supporting_excerpt="sales@acme.ai",
+            ),
+        ],
+        leadership=[
+            ExtractedLeaderDraft(
+                name="Jane Doe",
+                role="CEO",
+                linkedin_url="https://www.linkedin.com/in/fake-jane/",
+                source_url="https://acme.ai",
+                supporting_excerpt="Jane Doe is CEO.",
+            ),
+            ExtractedLeaderDraft(
+                name="Ghost Person",
+                role="CTO",
+                linkedin_url="https://www.linkedin.com/in/ghost/",
+                source_url="https://acme.ai",
+                supporting_excerpt="Ghost Person is CTO.",
+            ),
+        ],
+        provenance=[
+            FieldProvenance(
+                field_name="company_overview",
+                value_summary="Acme builds billing APIs.",
+                source_url="https://acme.ai",
+                supporting_excerpt="Acme builds billing APIs for SaaS startups.",
+                verified=False,
+                verification_method="pending",
+            ),
+            FieldProvenance(
+                field_name="target_audience_icp",
+                value_summary="SaaS startups",
+                source_url="https://acme.ai",
+                supporting_excerpt="Invented excerpt not on page",
+                verified=False,
+                verification_method="pending",
+            ),
+        ],
+    )
+    telemetry = DomainTelemetry(duration_s=1.0)
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[page],
+        draft=draft,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=telemetry,
+        errors=[],
+        home_succeeded=True,
+    )
+
+    assert [c.email for c in res.contact_points] == ["support@acme.ai"]
+    assert len(res.leadership) == 1
+    assert res.leadership[0].name == "Jane Doe"
+    assert res.leadership[0].linkedin_url is None
+    assert res.provenance[0].verified is True
+    assert res.provenance[1].verified is False
+    assert res.confidence_breakdown.completeness_score > 0.0
+    assert res.confidence_breakdown.reliability_score < 1.0
+    assert res.confidence_score == round(
+        0.55 * res.confidence_breakdown.completeness_score
+        + 0.45 * res.confidence_breakdown.reliability_score,
+        4,
+    )
+
+
+def test_verifier_recovers_deterministic_emails_when_llm_fails() -> None:
+    page = clean_html(
+        "https://acme.ai/contact",
+        "<html><body><main><a href='mailto:hello@acme.ai'>Email</a></main></body></html>",
+    )
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[page],
+        draft=None,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=1.0),
+        errors=["LLM quota exceeded"],
+        home_succeeded=True,
+    )
+    assert res.status == "partial"
+    assert [c.email for c in res.contact_points] == ["hello@acme.ai"]
+    assert res.confidence_breakdown.completeness_score < 0.3
+
+
+def test_verifier_marks_failed_when_nothing_recovered() -> None:
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[],
+        draft=None,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=0.5),
+        errors=["Blocked 403"],
+        home_succeeded=False,
+    )
+    assert res.status == "failed"
+    assert res.confidence_score == 0.0
