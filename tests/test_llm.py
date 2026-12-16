@@ -187,3 +187,49 @@ def test_llm_remembers_404_or_503_model_across_calls_in_same_client(tmp_path: Pa
     asyncio.run(client.extract_intelligence("acme.ai", [p1]))
     asyncio.run(client.extract_intelligence("acme.ai", [p2]))
     assert tried_models == ["gemini-3.7-flash", "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]
+
+
+def test_llm_transient_timeout_does_not_blacklist_fallback_provider(tmp_path: Path) -> None:
+    groq_calls = 0
+
+    async def quota_gemini(sys_p: str, usr_p: str) -> ProviderResponse:
+        raise RuntimeError("429 RESOURCE_EXHAUSTED")
+
+    async def flaky_then_ok_groq(sys_p: str, usr_p: str) -> ProviderResponse:
+        nonlocal groq_calls
+        groq_calls += 1
+        if groq_calls == 1:
+            raise TimeoutError()
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs.", '
+                '"target_audience_icp": "Developers", "contact_points": [], '
+                '"leadership": [], "provenance": []}'
+            ),
+            provider="groq",
+            model="qwen/qwen3.8-27b",
+            input_tokens=100,
+            output_tokens=30,
+        )
+
+    p1 = clean_html("https://acme.ai", "<html><body><main><p>Page 1.</p></main></body></html>")
+    p2 = clean_html("https://beta.ai", "<html><body><main><p>Page 2.</p></main></body></html>")
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="fake-gem",
+        gemini_fallback_models=[],
+        groq_api_key="fake-groq",
+        max_extract_retries=0,
+        cache_dir=tmp_path,
+    )
+    client = LLMClient(settings, gemini_caller=quota_gemini, groq_caller=flaky_then_ok_groq)
+    try:
+        asyncio.run(client.extract_intelligence("acme.ai", [p1]))
+        raise AssertionError("Expected RuntimeError on first timeout")
+    except RuntimeError:
+        pass
+
+    draft, metrics = asyncio.run(client.extract_intelligence("beta.ai", [p2]))
+    assert draft.company_name == "Acme"
+    assert metrics.provider == "groq"
+    assert groq_calls == 2

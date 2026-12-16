@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import Literal
+from typing import Any, Literal
 from urllib.parse import urlparse, urlunparse
 
 from lead_enrichment.cleaner import CleanedPage
@@ -26,10 +26,18 @@ def _norm_linkedin(url: str | None) -> str | None:
     if not url:
         return None
     parsed = urlparse(url.strip())
-    if "linkedin.com" not in parsed.netloc.lower() or "/in/" not in parsed.path.lower():
+    if parsed.scheme.lower() not in ("http", "https"):
         return None
-    path = parsed.path if parsed.path.endswith("/") else f"{parsed.path}/"
-    return urlunparse(("https", "www.linkedin.com", path.lower(), "", "", ""))
+    host = (parsed.hostname or "").lower()
+    if host != "linkedin.com" and not host.endswith(".linkedin.com"):
+        return None
+    path_lower = parsed.path.lower()
+    if not path_lower.startswith("/in/"):
+        return None
+    handle = path_lower[4:].strip("/")
+    if not handle or "/" in handle or handle in ("dir", "pub"):
+        return None
+    return urlunparse(("https", "www.linkedin.com", f"/in/{handle}/", "", "", ""))
 
 
 def _infer_email_label(email: str) -> Literal["general", "sales", "support", "press", "security", "other"]:
@@ -68,11 +76,108 @@ def _excerpt_matches_corpus(excerpt: str, corpus_texts: list[str]) -> tuple[bool
     return False, "unverified"
 
 
+def _name_tokens(name: str) -> list[str]:
+    return [t for t in re.findall(r"[a-z0-9]+", name.lower()) if len(t) >= 2]
+
+
 def _name_in_corpus(name: str, corpus_texts: list[str]) -> bool:
-    tokens = [t for t in re.findall(r"[a-z0-9]+", name.lower()) if len(t) >= 2]
+    tokens = _name_tokens(name)
     if not tokens:
         return False
-    return any(all(tok in text for tok in tokens) for text in corpus_texts)
+    return any(all(re.search(rf"\b{re.escape(tok)}\b", text) for tok in tokens) for text in corpus_texts)
+
+
+def _json_ld_associates_name_role(
+    name: str,
+    role: str,
+    ld_objects: list[dict[str, Any]],
+) -> bool:
+    """Verify whether JSON-LD structures link the exact person name with the role/key."""
+    tokens = _name_tokens(name)
+    if not tokens:
+        return False
+
+    def _matches_person_obj(obj: Any, inherited_role: str = "") -> bool:
+        if isinstance(obj, list):
+            return any(_matches_person_obj(item, inherited_role) for item in obj)
+        if not isinstance(obj, dict):
+            return False
+
+        obj_name = str(obj.get("name", "")).lower()
+        name_hit = bool(obj_name and all(re.search(rf"\b{re.escape(tok)}\b", obj_name) for tok in tokens))
+        job_parts = " ".join(
+            str(obj.get(k, ""))
+            for k in ("jobTitle", "roleName", "title", "description")
+            if obj.get(k)
+        )
+        combined_role_text = _norm_ws(f"{inherited_role} {job_parts}")
+        if name_hit and combined_role_text and _role_corroborated_in_text(role, combined_role_text):
+            return True
+
+        role_keys = ("founder", "founders", "ceo", "cto", "coo", "cfo", "president", "director", "employee", "member")
+        for key, val in obj.items():
+            next_role = f"{inherited_role} {key}".strip() if key.lower() in role_keys else inherited_role
+            if _matches_person_obj(val, next_role):
+                return True
+        return False
+
+    return any(_matches_person_obj(obj) for obj in ld_objects)
+
+
+def _name_windows_in_text(name: str, text: str, radius: int = 180) -> list[str]:
+    tokens = _name_tokens(name)
+    if not tokens or not text:
+        return []
+    if not all(re.search(rf"\b{re.escape(tok)}\b", text) for tok in tokens):
+        return []
+    first_pat = re.compile(rf"\b{re.escape(tokens[0])}\b")
+    windows: list[str] = []
+    for match in first_pat.finditer(text):
+        start = max(0, match.start() - radius)
+        end = min(len(text), match.end() + radius)
+        win = text[start:end]
+        if all(re.search(rf"\b{re.escape(tok)}\b", win) for tok in tokens):
+            windows.append(win)
+    return windows
+
+
+def _name_and_role_associated(
+    name: str,
+    role: str,
+    cited_chunks: list[str] | None,
+    supporting_excerpt: str,
+    cited_ld_objects: list[dict[str, Any]],
+) -> bool:
+    """Require name and role to co-occur within the same block, proximity window, excerpt, or JSON-LD entity."""
+    if not cited_chunks and not cited_ld_objects:
+        return False
+
+    if cited_ld_objects and _json_ld_associates_name_role(name, role, cited_ld_objects):
+        return True
+
+    chunks = cited_chunks or []
+    # Check verified excerpt first when it actually appears in the cited page's corpus.
+    if supporting_excerpt.strip():
+        norm_ex = _norm_ws(supporting_excerpt)
+        matched, _ = _excerpt_matches_corpus(norm_ex, chunks)
+        if matched and len(norm_ex) <= 400:
+            for win in _name_windows_in_text(name, norm_ex, radius=200):
+                if _role_corroborated_in_text(role, win):
+                    return True
+
+    candidate_blocks = list(chunks)
+    # Handle heading + adjacent sub-block pairs (e.g. "### Jane Doe" followed by "CEO").
+    for idx in range(len(chunks) - 1):
+        combined = f"{chunks[idx]} {chunks[idx + 1]}"
+        if len(combined) <= 260:
+            candidate_blocks.append(combined)
+
+    for block in candidate_blocks:
+        for win in _name_windows_in_text(name, block, radius=180):
+            if _role_corroborated_in_text(role, win):
+                return True
+
+    return False
 
 
 def _role_corroborated_in_text(role: str, text: str) -> bool:
@@ -116,6 +221,8 @@ def verify_and_score(
     """Verify extracted entities/excerpts against crawled evidence and compute independent scores."""
     warnings = list(telemetry.warnings)
     corpus_by_url: dict[str, str] = {}
+    chunks_by_url: dict[str, list[str]] = {}
+    ld_by_url: dict[str, list[dict[str, Any]]] = {}
     emails_by_url: dict[str, set[str]] = {}
     all_corpus_texts: list[str] = []
     known_emails: dict[str, str] = {}
@@ -124,9 +231,20 @@ def verify_and_score(
     for page in pages:
         ld_blob = json.dumps(page.json_ld_objects[:5], ensure_ascii=False) if page.json_ld_objects else ""
         page_blob = _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)} {ld_blob}")
+        block_chunks = [
+            _norm_ws(part)
+            for part in [page.title, *page.markdown.split("\n\n")]
+            if part and _norm_ws(part)
+        ]
+        if ld_blob:
+            block_chunks.append(_norm_ws(ld_blob))
         canon_url = page.url.strip().rstrip("/")
         corpus_by_url[page.url] = page_blob
         corpus_by_url[canon_url] = page_blob
+        chunks_by_url[page.url] = block_chunks
+        chunks_by_url[canon_url] = block_chunks
+        ld_by_url[page.url] = list(page.json_ld_objects)
+        ld_by_url[canon_url] = list(page.json_ld_objects)
         emails_by_url[page.url] = {e.lower() for e in page.emails}
         emails_by_url[canon_url] = {e.lower() for e in page.emails}
         all_corpus_texts.append(page_blob)
@@ -139,9 +257,18 @@ def verify_and_score(
 
     for snip in search_snippets:
         snip_blob = _norm_ws(f"{snip.title} {snip.content}")
+        snip_chunks = [
+            _norm_ws(part)
+            for part in [snip.title, *snip.content.splitlines()]
+            if part and _norm_ws(part)
+        ]
+        if snip_blob and len(snip_blob) <= 500:
+            snip_chunks.append(snip_blob)
         canon_snip = snip.url.strip().rstrip("/")
         corpus_by_url[snip.url] = snip_blob
         corpus_by_url[canon_snip] = snip_blob
+        chunks_by_url[snip.url] = snip_chunks
+        chunks_by_url[canon_snip] = snip_chunks
         all_corpus_texts.append(snip_blob)
         norm_li = _norm_linkedin(snip.url)
         if norm_li:
@@ -204,11 +331,14 @@ def verify_and_score(
                 warnings.append(f"Cleared unverified LinkedIn URL for {m.name}")
 
             source_key = m.source_url.strip().rstrip("/")
-            source_blob = corpus_by_url.get(m.source_url) or corpus_by_url.get(source_key)
-            role_ok = (
-                _role_corroborated_in_text(m.role, source_blob)
-                if source_blob is not None
-                else any(_role_corroborated_in_text(m.role, t) for t in all_corpus_texts)
+            cited_chunks = chunks_by_url.get(m.source_url) or chunks_by_url.get(source_key)
+            cited_ld = ld_by_url.get(m.source_url) or ld_by_url.get(source_key) or []
+            role_ok = _name_and_role_associated(
+                m.name,
+                m.role,
+                cited_chunks=cited_chunks,
+                supporting_excerpt=m.supporting_excerpt,
+                cited_ld_objects=cited_ld,
             )
             if role_ok:
                 verified_entities += 1
@@ -258,9 +388,7 @@ def verify_and_score(
             cited_text = corpus_by_url.get(item.source_url) or corpus_by_url.get(src_key)
             if cited_text is None:
                 verified_provenance.append(
-                    item.model_copy(verified=False, verification_method="uncited_source_url")
-                    if False
-                    else item.model_copy(
+                    item.model_copy(
                         update={"verified": False, "verification_method": "uncited_source_url"}
                     )
                 )

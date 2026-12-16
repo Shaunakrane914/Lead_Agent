@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from eval.benchmark import evaluate_results, load_ground_truth
+from eval.benchmark import evaluate_results, load_ground_truth, validate_linkedin_identity
 from lead_enrichment.models import (
     CompanyIntelligence,
     ConfidenceBreakdown,
@@ -115,3 +115,53 @@ def test_evaluate_results_separates_failure_rate_and_missing_contacts() -> None:
     assert summary.successful_enrichment_rate == 0.0
     assert summary.failure_rate == 1.0
     assert summary.unhandled_exception_rate == 1.0
+
+
+def test_linkedin_identity_validation_beyond_url_pattern_and_unique_completion() -> None:
+    gt = load_ground_truth(Path("eval/ground_truth.json"))
+
+    legit_nikhil = LeadershipMember(
+        name="Nikhil Gupta",
+        role="Founder & CTO",
+        linkedin_url="https://www.linkedin.com/in/nikhilro/",
+        source_url="https://www.linkedin.com/in/nikhilro/",
+        supporting_excerpt="# Nikhil Gupta Founder & CTO at Vapi",
+        discovery_method="tavily",
+        verified=True,
+    )
+    wrong_slug_abhinav = LeadershipMember(
+        name="Abhinav Asthana",
+        role="CEO",
+        linkedin_url="https://www.linkedin.com/in/completely-unrelated-person-99/",
+        source_url="https://postman.com",
+        supporting_excerpt="Abhinav Asthana is CEO",
+        discovery_method="website",
+        verified=False,
+    )
+    company_page_instead_of_profile = LeadershipMember(
+        name="Abhinav Asthana",
+        role="CEO",
+        linkedin_url="https://www.linkedin.com/company/postman/",
+        source_url="https://postman.com",
+        verified=True,
+    )
+    assert validate_linkedin_identity(legit_nikhil, gt["vapi.ai"]["known_leaders"]) is True
+    assert validate_linkedin_identity(wrong_slug_abhinav, gt["postman.com"]["known_leaders"]) is False
+    assert validate_linkedin_identity(company_page_instead_of_profile, gt["postman.com"]["known_leaders"]) is False
+
+    dup_record = CompanyIntelligence(
+        domain="postman.com",
+        normalized_url="https://postman.com",
+        status="success",
+        company_name="Postman",
+        company_overview="API platform",
+        target_audience_icp="Developers",
+        telemetry=DomainTelemetry(duration_s=1.0),
+    )
+    summary = evaluate_results(
+        [dup_record, dup_record.model_copy()],
+        gt,
+        requested_domains=["postman.com", "supabase.com"],
+    )
+    # Duplicate output records for one domain must NOT count as 2/2 completion.
+    assert summary.input_to_output_completion_rate == 0.5

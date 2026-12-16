@@ -2,12 +2,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field
 
-from lead_enrichment.models import CompanyIntelligence, RunReport
+from lead_enrichment.config import deduplicate_domains, normalize_domain
+from lead_enrichment.models import (
+    CompanyIntelligence,
+    FieldProvenance,
+    LeadershipMember,
+    RunReport,
+)
 
 
 class DomainEvalResult(BaseModel):
@@ -76,19 +85,75 @@ def _leader_matches(extracted_name: str, known_name: str) -> bool:
     )
 
 
+def validate_linkedin_identity(
+    member: LeadershipMember,
+    known_leaders: list[str],
+    provenance: list[FieldProvenance] | None = None,
+) -> bool:
+    """Validate LinkedIn /in/ profile URL, known-leader match, and handle/evidence identity."""
+    if not member.linkedin_url:
+        return False
+    parsed = urlparse(member.linkedin_url.strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        return False
+    host = (parsed.hostname or "").lower()
+    if host != "linkedin.com" and not host.endswith(".linkedin.com"):
+        return False
+    path_parts = [p for p in parsed.path.split("/") if p]
+    if len(path_parts) != 2 or path_parts[0].lower() != "in":
+        return False
+    handle = path_parts[1].lower()
+    if not handle or handle in ("dir", "pub", "company"):
+        return False
+
+    matches_person = any(_leader_matches(member.name, k) for k in known_leaders) if known_leaders else True
+    if not matches_person:
+        return False
+
+    name_tokens = [t for t in re.findall(r"[a-z0-9]+", member.name.lower()) if len(t) >= 2]
+    slug_compact = re.sub(r"[^a-z0-9]", "", handle)
+    if not name_tokens or not slug_compact:
+        return False
+
+    hits = [tok for tok in name_tokens if tok in slug_compact]
+    strong_slug_match = len(hits) >= min(2, len(name_tokens)) or any(len(tok) >= 4 for tok in hits)
+    if strong_slug_match:
+        return True
+
+    # Fallback when handle is an abbreviation/alias: require verified member + corroborating excerpt/provenance
+    if not member.verified:
+        return False
+    evidence_blobs = [member.supporting_excerpt.lower()]
+    if provenance:
+        for prov in provenance:
+            if prov.field_name == "leadership" and prov.verified:
+                evidence_blobs.append(f"{prov.value_summary} {prov.supporting_excerpt}".lower())
+    return any(
+        all(re.search(rf"\b{re.escape(tok)}\b", blob) for tok in name_tokens)
+        for blob in evidence_blobs
+        if blob.strip()
+    )
+
+
 def evaluate_results(
     results: list[CompanyIntelligence],
     ground_truth: dict[str, dict[str, Any]],
     expected_input_domains: int | None = None,
+    requested_domains: Sequence[str] | None = None,
 ) -> EvaluationSummary:
     """Measure weighted benchmark scores, separated LinkedIn/contact validity, and true resilience rates."""
     domain_evals: list[DomainEvalResult] = []
     matched_items: list[CompanyIntelligence] = []
+    seen_eval_domains: set[str] = set()
 
     for item in results:
-        ref = ground_truth.get(item.domain)
+        norm_dom = normalize_domain(item.domain) or item.domain
+        if norm_dom in seen_eval_domains:
+            continue
+        ref = ground_truth.get(norm_dom)
         if ref is None:
             continue
+        seen_eval_domains.add(norm_dom)
         matched_items.append(item)
 
         ov_score = _keyword_recall(item.company_overview, ref.get("overview_keywords", []))
@@ -114,14 +179,11 @@ def evaluate_results(
 
         li_members = [m for m in item.leadership if m.linkedin_url]
         if li_members:
-            valid_li = 0
-            for m in li_members:
-                is_profile = "linkedin.com/in/" in (m.linkedin_url or "").lower()
-                matches_person = (
-                    any(_leader_matches(m.name, k) for k in known_leaders) if known_leaders else True
-                )
-                if is_profile and matches_person:
-                    valid_li += 1
+            valid_li = sum(
+                1
+                for m in li_members
+                if validate_linkedin_identity(m, known_leaders, provenance=item.provenance)
+            )
             li_validity = round(valid_li / len(li_members), 4)
         else:
             li_validity = 0.0
@@ -174,7 +236,22 @@ def evaluate_results(
 
     n = len(domain_evals)
     total_out = len(results)
-    expected_total = expected_input_domains if expected_input_domains and expected_input_domains > 0 else total_out
+    unique_output_domains = {normalize_domain(r.domain) for r in results if normalize_domain(r.domain)}
+    if requested_domains is not None:
+        unique_requested = set(deduplicate_domains(list(requested_domains)))
+        completion_rate = (
+            round(len(unique_output_domains & unique_requested) / len(unique_requested), 4)
+            if unique_requested
+            else 0.0
+        )
+    else:
+        expected_total = (
+            expected_input_domains
+            if expected_input_domains and expected_input_domains > 0
+            else max(1, len(unique_output_domains))
+        )
+        completion_rate = round(min(1.0, len(unique_output_domains) / expected_total), 4)
+
     if n == 0 or total_out == 0:
         return EvaluationSummary(
             evaluated_domains=0,
@@ -208,7 +285,7 @@ def evaluate_results(
         avg_linkedin_validity=round(sum(d.linkedin_validity_rate for d in domain_evals) / n, 4),
         avg_contact_validity=round(sum(d.contact_domain_validity for d in domain_evals) / n, 4),
         avg_provenance_validity=round(sum(d.provenance_validity_rate for d in domain_evals) / n, 4),
-        input_to_output_completion_rate=round(min(1.0, total_out / expected_total), 4),
+        input_to_output_completion_rate=completion_rate,
         successful_enrichment_rate=round(
             sum(1 for r in results if r.status == "success") / total_out, 4
         ),

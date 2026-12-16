@@ -6,17 +6,19 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlparse
 
 from playwright.async_api import Error as PlaywrightError
 from pydantic import BaseModel
 from tenacity import AsyncRetrying, retry_if_exception_type, stop_after_attempt, wait_exponential
 
-from lead_enrichment.config import (
-    ReplayMode,
-    Settings,
-    is_safe_public_hostname,
+from lead_enrichment.config import ReplayMode, Settings
+from lead_enrichment.security import (
+    DnsResolver,
+    UrlSafetyResult,
+    is_unsafe_ip_literal,
     normalize_domain,
+    sanitize_error_message,
+    validate_public_url_async,
 )
 
 BOT_BLOCK_MARKERS = (
@@ -73,13 +75,16 @@ class PlaywrightCrawler:
         self,
         settings: Settings,
         fetcher_override: Callable[[str], Awaitable[CrawlPageResult]] | None = None,
+        dns_resolver: DnsResolver | None = None,
     ) -> None:
         self.settings = settings
         self._fetcher_override = fetcher_override
+        self._dns_resolver = dns_resolver
         self._playwright: Any = None
         self._browser: Any = None
         self._context: Any = None
         self._browser_lock = asyncio.Lock()
+        self._blocked_page_reasons: dict[int, str] = {}
 
     async def __aenter__(self) -> PlaywrightCrawler:
         return self
@@ -119,13 +124,29 @@ class PlaywrightCrawler:
                 locale="en-US",
             )
 
-            async def _abort_heavy_assets(route: Any) -> None:
-                if route.request.resource_type in ("image", "media", "font"):
+            async def _guard_and_filter_route(route: Any) -> None:
+                req = route.request
+                req_url = req.url
+                safety = await validate_public_url_async(
+                    req_url,
+                    resolve_dns=True,
+                    resolver=self._dns_resolver,
+                )
+                if not safety.safe:
+                    frame = getattr(req, "frame", None)
+                    page_obj = getattr(frame, "page", None) if frame is not None else None
+                    if page_obj is not None and getattr(req, "is_navigation_request", lambda: False)():
+                        self._blocked_page_reasons[id(page_obj)] = (
+                            safety.reason or "Blocked unsafe browser navigation target"
+                        )
+                    await route.abort("blockedbyclient")
+                    return
+                if req.resource_type in ("image", "media", "font"):
                     await route.abort()
                 else:
                     await route.continue_()
 
-            await self._context.route("**/*", _abort_heavy_assets)
+            await self._context.route("**/*", _guard_and_filter_route)
             return self._context
 
     def _cache_path(self, domain: str, url: str) -> Path:
@@ -152,32 +173,83 @@ class PlaywrightCrawler:
         path.write_text(payload.model_dump_json(indent=2), encoding="utf-8")
         return path
 
+    async def _check_url_safety(self, url: str) -> UrlSafetyResult:
+        should_resolve = self._dns_resolver is not None or (
+            self._fetcher_override is None and self.settings.replay_mode == ReplayMode.OFF
+        )
+        return await validate_public_url_async(
+            url,
+            resolve_dns=should_resolve,
+            resolver=self._dns_resolver,
+        )
+
     async def _live_fetch_once(self, url: str) -> CrawlPageResult:
         if self._fetcher_override is not None:
-            return await self._fetcher_override(url)
+            res = await self._fetcher_override(url)
+            final_check = await self._check_url_safety(res.final_url or res.url)
+            if not final_check.safe:
+                return CrawlPageResult(
+                    url=url,
+                    final_url=res.final_url or res.url,
+                    status_code=res.status_code,
+                    error_type="blocked",
+                    error_message=final_check.reason or "Blocked unsafe redirect target",
+                )
+            return res
 
         context = await self._ensure_context()
         page = await context.new_page()
+        page_key = id(page)
         try:
             timeout_ms = int(self.settings.request_timeout_s * 1000)
             response = await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
+            blocked_reason = self._blocked_page_reasons.get(page_key)
+            if blocked_reason:
+                return CrawlPageResult(
+                    url=url,
+                    final_url=page.url or url,
+                    status_code=response.status if response is not None else None,
+                    error_type="blocked",
+                    error_message=blocked_reason,
+                )
+
             try:
                 await page.wait_for_load_state("networkidle", timeout=3500)
             except Exception:
                 pass
 
+            if response is not None and hasattr(response, "server_addr"):
+                try:
+                    addr_info = await response.server_addr()
+                    remote_ip = (addr_info or {}).get("ipAddress", "")
+                    if remote_ip and is_unsafe_ip_literal(remote_ip):
+                        return CrawlPageResult(
+                            url=url,
+                            final_url=page.url or url,
+                            status_code=response.status,
+                            error_type="blocked",
+                            error_message="Blocked DNS-rebinding or private-IP remote connection",
+                        )
+                except Exception:
+                    pass
+
             status_code = response.status if response is not None else None
-            html = await page.content()
             final_url = page.url or url
-            final_host = urlparse(final_url).hostname or ""
-            if final_host and not is_safe_public_hostname(final_host):
+            final_safety = await validate_public_url_async(
+                final_url,
+                resolve_dns=True,
+                resolver=self._dns_resolver,
+            )
+            if not final_safety.safe:
                 return CrawlPageResult(
                     url=url,
                     final_url=final_url,
                     status_code=status_code,
                     error_type="blocked",
-                    error_message=f"Blocked redirect to private or non-public host: {final_host}",
+                    error_message=final_safety.reason or "Blocked unsafe redirect target",
                 )
+
+            html = await page.content()
             error_type = classify_http_status(status_code, html)
             error_msg = f"HTTP {status_code}" if error_type else None
             if error_type == "blocked":
@@ -194,17 +266,18 @@ class PlaywrightCrawler:
                 fetched_at=datetime.now(UTC).isoformat(),
             )
         finally:
+            self._blocked_page_reasons.pop(page_key, None)
             await page.close()
 
     async def fetch_page(self, domain: str, url: str) -> CrawlPageResult:
         """Fetch a URL using replay cache if configured, otherwise Playwright with backoff."""
-        target_host = urlparse(url).hostname or domain
-        if not is_safe_public_hostname(target_host):
+        safety = await self._check_url_safety(url)
+        if not safety.safe:
             return CrawlPageResult(
                 url=url,
                 final_url=url,
                 error_type="blocked",
-                error_message=f"Blocked private or non-public target host: {target_host}",
+                error_message=safety.reason or "Blocked private or non-public target",
             )
 
         if self.settings.replay_mode in (ReplayMode.HTML, ReplayMode.FULL):
@@ -245,12 +318,13 @@ class PlaywrightCrawler:
                 url=url,
                 final_url=url,
                 error_type="timeout",
-                error_message=str(exc) or "Page load timed out",
+                error_message=sanitize_error_message(exc, self.settings.active_secrets())
+                or "Page load timed out",
                 retries=max(0, attempts - 1),
             )
         except Exception as exc:
             last_error = exc
-            msg = str(exc) or type(exc).__name__
+            msg = sanitize_error_message(exc, self.settings.active_secrets()) or type(exc).__name__
             err_type: Literal["timeout", "network"] = (
                 "timeout" if "timeout" in msg.lower() else "network"
             )
@@ -266,7 +340,9 @@ class PlaywrightCrawler:
             url=url,
             final_url=url,
             error_type="network",
-            error_message=str(last_error) if last_error else "Fetch failed",
+            error_message=sanitize_error_message(last_error, self.settings.active_secrets())
+            if last_error
+            else "Fetch failed",
             retries=max(0, attempts - 1),
         )
 

@@ -114,3 +114,13 @@ class RunReport(BaseModel):
 
     run_metadata: RunMetadata
     results: list[CompanyIntelligence]
+
+
+class PipelineEvent(BaseModel):
+    """Genuine LangGraph node transition or execution event emitted during streaming."""
+
+    domain: str
+    node: str
+    summary: str
+    status: Literal["info", "ok", "partial", "failed"] = "info"
+    timestamp_s: float = 0.0

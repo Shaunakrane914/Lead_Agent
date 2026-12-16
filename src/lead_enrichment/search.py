@@ -11,7 +11,7 @@ from urllib.parse import urlparse, urlunparse
 import httpx
 from pydantic import BaseModel, Field
 
-from lead_enrichment.config import ReplayMode, Settings, normalize_domain
+from lead_enrichment.config import ReplayMode, Settings, normalize_domain, sanitize_error_message
 from lead_enrichment.models import LeadershipMember
 
 if TYPE_CHECKING:
@@ -348,19 +348,22 @@ class SearchEnricher:
             try:
                 snippets = await self._call_tavily(query)
             except Exception as exc:
-                warnings.append(f"Tavily failed ({exc}); checking DuckDuckGo fallback")
+                safe_exc = sanitize_error_message(exc, self.settings.active_secrets())
+                warnings.append(f"Tavily failed ({safe_exc}); checking DuckDuckGo fallback")
                 if self.settings.enable_search_fallback:
                     try:
                         snippets = await self._call_ddg(query)
                         warnings.append("Used DuckDuckGo fallback after Tavily failure")
                     except Exception as ddg_exc:
-                        warnings.append(f"DuckDuckGo fallback failed: {ddg_exc}")
+                        safe_ddg = sanitize_error_message(ddg_exc, self.settings.active_secrets())
+                        warnings.append(f"DuckDuckGo fallback failed: {safe_ddg}")
         elif self.settings.enable_search_fallback:
             try:
                 snippets = await self._call_ddg(query)
                 warnings.append("TAVILY_API_KEY unset; used DuckDuckGo fallback")
             except Exception as ddg_exc:
-                warnings.append(f"DuckDuckGo search failed: {ddg_exc}")
+                safe_ddg = sanitize_error_message(ddg_exc, self.settings.active_secrets())
+                warnings.append(f"DuckDuckGo search failed: {safe_ddg}")
         else:
             warnings.append("Search disabled/unconfigured (no TAVILY_API_KEY)")
 
@@ -478,7 +481,8 @@ class SearchEnricher:
                             )
                         )
                 except Exception as exc:
-                    warnings.append(f"Search snippet LLM parse failed: {exc}")
+                    safe_exc = sanitize_error_message(exc, self.settings.active_secrets())
+                    warnings.append(f"Search snippet LLM parse failed: {safe_exc}")
 
         return SearchEnrichmentResult(
             leaders=updated_leaders,
@@ -566,7 +570,8 @@ class SearchEnricher:
                             )
                         )
             except Exception as exc:
-                warnings.append(f"Blocked-domain search extraction failed: {exc}")
+                safe_exc = sanitize_error_message(exc, self.settings.active_secrets())
+                warnings.append(f"Blocked-domain search extraction failed: {safe_exc}")
 
         return SearchEnrichmentResult(
             leaders=leaders,

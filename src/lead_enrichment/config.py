@@ -1,12 +1,18 @@
 from __future__ import annotations
 
-import ipaddress
 from enum import StrEnum
 from pathlib import Path
-from urllib.parse import urlparse
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from lead_enrichment.security import (
+    is_safe_public_hostname,
+    normalize_domain,
+    sanitize_error_message,
+    validate_public_url,
+    validate_public_url_async,
+)
 
 
 class ReplayMode(StrEnum):
@@ -36,39 +42,18 @@ MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
 }
 
 
-def normalize_domain(raw: str) -> str:
-    """Normalize a domain or URL into a lowercase bare hostname without www."""
-    cleaned = raw.strip()
-    if not cleaned:
-        return ""
-    if "://" not in cleaned:
-        cleaned = f"https://{cleaned}"
-    parsed = urlparse(cleaned)
-    host = (parsed.hostname or parsed.path.split("/")[0]).strip().lower()
-    if host.startswith("www."):
-        host = host[4:]
-    return host.rstrip(".")
-
-
-def is_safe_public_hostname(host: str) -> bool:
-    """Reject localhost, loopback, link-local, and private network targets (SSRF protection)."""
-    norm = normalize_domain(host)
-    if not norm or norm in ("localhost", "ip6-localhost"):
-        return False
-    if norm.endswith((".local", ".internal", ".localhost")):
-        return False
-    try:
-        ip = ipaddress.ip_address(norm)
-    except ValueError:
-        return True
-    return not (
-        ip.is_private
-        or ip.is_loopback
-        or ip.is_link_local
-        or ip.is_multicast
-        or ip.is_reserved
-        or ip.is_unspecified
-    )
+__all__ = [
+    "MODEL_PRICING_PER_1M",
+    "ReplayMode",
+    "Settings",
+    "deduplicate_domains",
+    "estimate_cost_usd",
+    "is_safe_public_hostname",
+    "normalize_domain",
+    "sanitize_error_message",
+    "validate_public_url",
+    "validate_public_url_async",
+]
 
 
 def deduplicate_domains(domains: list[str]) -> list[str]:
@@ -132,3 +117,21 @@ class Settings(BaseSettings):
     replay_mode: ReplayMode = Field(default=ReplayMode.OFF)
     save_cache: bool = Field(default=False)
     cache_dir: Path = Field(default=Path(".cache"))
+
+    # Frontend Live Access & Safety Limits
+    app_live_access_key: str | None = Field(default=None)
+    app_max_domains_per_run: int = Field(default=5, ge=1, le=20)
+    app_rate_limit_cooldown_s: float = Field(default=15.0, ge=0.0)
+
+    def active_secrets(self) -> tuple[str, ...]:
+        """Return configured secret strings for scrubbing before logging or UI display."""
+        return tuple(
+            val
+            for val in (
+                self.gemini_api_key,
+                self.groq_api_key,
+                self.tavily_api_key,
+                self.app_live_access_key,
+            )
+            if val
+        )

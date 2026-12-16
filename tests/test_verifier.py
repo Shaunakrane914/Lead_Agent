@@ -319,3 +319,49 @@ def test_verifier_enforces_source_specific_provenance_and_role_corroboration() -
     assert res.provenance[0].verified is False
     assert res.provenance[0].verification_method == "source_url_mismatch"
     assert res.leadership[0].verified is False
+
+
+def test_verifier_requires_name_and_role_cooccurrence_in_evidence() -> None:
+    team_page = clean_html(
+        "https://acme.ai/team",
+        (
+            "<html><body><main>"
+            "<p>Jane Doe presented at our annual customer summit in Chicago last autumn.</p>"
+            "<p>" + ("Platform release notes and architecture milestones. " * 12) + "</p>"
+            "<p>John Smith serves as Chief Executive Officer at Acme.</p>"
+            "</main></body></html>"
+        ),
+    )
+    draft = ExtractedIntelDraft(
+        company_name="Acme",
+        company_overview="Acme builds software platforms.",
+        target_audience_icp="Engineering teams",
+        leadership=[
+            ExtractedLeaderDraft(
+                name="Jane Doe",
+                role="Chief Executive Officer",
+                source_url="https://acme.ai/team",
+                supporting_excerpt="Jane Doe presented at our annual customer summit",
+            ),
+            ExtractedLeaderDraft(
+                name="John Smith",
+                role="Chief Executive Officer",
+                source_url="https://acme.ai/team",
+                supporting_excerpt="John Smith serves as Chief Executive Officer at Acme.",
+            ),
+        ],
+    )
+    res = verify_and_score(
+        domain="acme.ai",
+        normalized_url="https://acme.ai",
+        pages=[team_page],
+        draft=draft,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=1.0),
+        errors=[],
+        home_succeeded=True,
+    )
+    by_name = {m.name: m for m in res.leadership}
+    assert by_name["Jane Doe"].verified is False
+    assert by_name["John Smith"].verified is True

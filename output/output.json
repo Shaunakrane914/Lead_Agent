@@ -1,18 +1,18 @@
 {
   "run_metadata": {
-    "generated_at": "2026-12-16T12:38:45.267145+00:00",
+    "generated_at": "2026-12-16T13:09:14.202440+00:00",
     "replay_mode": "off",
     "total_domains": 3,
     "succeeded": 3,
     "partial": 0,
     "failed": 0,
-    "total_llm_calls": 3,
+    "total_llm_calls": 4,
     "total_search_calls": 5,
-    "total_input_tokens": 14958,
-    "total_output_tokens": 1452,
-    "total_estimated_cost_usd": 0.0127431,
+    "total_input_tokens": 18284,
+    "total_output_tokens": 1777,
+    "total_estimated_cost_usd": 0.0217352,
     "avg_token_savings_pct": 99.31,
-    "total_duration_s": 141.601
+    "total_duration_s": 152.259
   },
   "results": [
     {
@@ -129,13 +129,13 @@
         "https://www.postman.com/pricing/"
       ],
       "telemetry": {
-        "duration_s": 24.075,
+        "duration_s": 30.841,
         "pages_attempted": 3,
         "pages_succeeded": 3,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 491613,
+        "raw_html_tokens": 486355,
         "cleaned_markdown_tokens": 5241,
-        "token_savings_pct": 98.93,
+        "token_savings_pct": 98.92,
         "llm_calls": 1,
         "llm_provider_used": "groq",
         "input_tokens": 6733,
@@ -153,8 +153,8 @@
       "normalized_url": "https://supabase.com",
       "status": "success",
       "company_name": "Supabase",
-      "company_overview": "Supabase builds an open-source Firebase alternative centered around a fully managed Postgres database. The platform provides developers with built-in authentication, instant APIs, edge functions, storage, and vector embeddings to build production-grade applications.",
-      "target_audience_icp": "Software developers, engineering teams, and open-source communities building modern web and mobile applications",
+      "company_overview": "Supabase is an open-source Postgres development platform that provides production-grade applications with features like Authentication, instant APIs, Realtime, Functions, Storage, and Vector embeddings. It allows developers to build and scale applications using a full Postgres database with integrated tools.",
+      "target_audience_icp": "Developers and engineering teams building production-grade applications, including those working with React, Next.js, Flutter, and AI/ML models.",
       "contact_points": [
         {
           "email": "abuse@supabase.com",
@@ -207,7 +207,7 @@
           "role": "Co-Founder & CTO",
           "linkedin_url": "https://www.linkedin.com/in/ant-wilson-46179937/",
           "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
-          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School",
+          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School [...] \n\n## Recent Activity\n- Shared: What’s one spicy 🌶️ question we should ask Garry Tan at Supabase Select? Garry Tan , President & CEO of Y Combinator , is coming to...\n- Shared: This is the most insanely stacked eng team and they're looking to grow I'll keep it short: plans changed and my little sub-team (Multigres...\n- Reposted: Yesterday evening in the Hen's Teeth , Kevin & Ant , Teemu , Pedro and Isabella brought together the Supabase & Anthropic Claude...",
           "discovery_method": "tavily",
           "verified": true
         }
@@ -215,7 +215,7 @@
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Supabase builds an open-source Firebase alternative centered around a fully managed Postgres database.",
+          "value_summary": "Supabase is an open-source Postgres development platform providing production-grade application features.",
           "source_url": "https://supabase.com/",
           "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
           "verified": true,
@@ -223,9 +223,9 @@
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "Software developers, engineering teams, and open-source communities building modern web and mobile applications",
-          "source_url": "https://supabase.com/company",
-          "supporting_excerpt": "Join one of the world's fastest growing open source communities.",
+          "value_summary": "Developers and engineering teams building production-grade applications.",
+          "source_url": "https://supabase.com/",
+          "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings.",
           "verified": true,
           "verification_method": "exact_substring"
         },
@@ -241,7 +241,7 @@
           "field_name": "leadership",
           "value_summary": "Ant Wilson (Co-Founder & CTO)",
           "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
-          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School",
+          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School [...] \n\n## Recent Activity\n- Shared: What’s one spicy 🌶️ question we should ask Garry Tan at Supabase Select? Garry Tan , President & CEO of Y Combinator , is coming to...\n- Shared: This is the most insanely stacked eng team and they're looking to grow I'll keep it short: plans changed and my little sub-team (Multigres...\n- Reposted: Yesterday evening in the Hen's Teeth , Kevin & Ant , Teemu , Pedro and Isabella brought together the Supabase & Anthropic Claude...",
           "verified": true,
           "verification_method": "search_corroborated"
         }
@@ -261,26 +261,26 @@
         "https://supabase.com/careers"
       ],
       "telemetry": {
-        "duration_s": 60.607,
+        "duration_s": 96.169,
         "pages_attempted": 6,
         "pages_succeeded": 6,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 705801,
+        "raw_html_tokens": 705927,
         "cleaned_markdown_tokens": 5941,
         "token_savings_pct": 99.16,
         "llm_calls": 1,
-        "llm_provider_used": "gemini",
-        "input_tokens": 5655,
-        "output_tokens": 298,
-        "estimated_cost_usd": 0.0006847,
+        "llm_provider_used": "groq",
+        "input_tokens": 5665,
+        "output_tokens": 315,
+        "estimated_cost_usd": 0.005792,
         "search_calls": 1,
-        "retries": 0,
+        "retries": 2,
         "budget_exhausted": false,
         "warnings": []
       },
       "errors": [
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h22m17.912592957s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69737s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h22m17.426346039s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69737s'}]}} | groq: TimeoutError",
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m37.336822429s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69697s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m36.845379493s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69696s'}]}}"
+        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | groq: TimeoutError",
+        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | groq: Error code: 413 - (provider error..."
       ]
     },
     {
@@ -288,8 +288,8 @@
       "normalized_url": "https://vapi.ai",
       "status": "success",
       "company_name": "Vapi",
-      "company_overview": "Vapi is a unified platform that allows developers to build, deploy, and improve voice AI agents with enterprise-grade infrastructure. It provides orchestration, real-time monitoring, and API-native tools to handle millions of calls with sub-500ms latency.",
-      "target_audience_icp": "Developers, builders, and enterprise teams (including Fortune 100 companies) looking to deploy scalable voice AI agents for customer support, sales, or other use cases.",
+      "company_overview": "Vapi is a unified platform that allows developers and enterprises to build, deploy, and improve voice AI agents. It provides API-native infrastructure for real-time voice interactions, featuring orchestration, monitoring, and enterprise-grade security capabilities.",
+      "target_audience_icp": "Developers, platform engineering teams, and enterprise organizations (including Fortune 100 companies) looking to build and scale voice AI agents for customer support, sales, or other use cases.",
       "contact_points": [],
       "leadership": [
         {
@@ -345,11 +345,11 @@
           "verification_method": "search_corroborated"
         }
       ],
-      "confidence_score": 0.8439,
+      "confidence_score": 0.8664,
       "confidence_breakdown": {
         "completeness_score": 0.8,
-        "reliability_score": 0.8975,
-        "final_score": 0.8439
+        "reliability_score": 0.9475,
+        "final_score": 0.8664
       },
       "discovered_urls": [
         "https://vapi.ai/",
@@ -358,26 +358,24 @@
         "https://vapi.ai/careers"
       ],
       "telemetry": {
-        "duration_s": 56.919,
+        "duration_s": 25.249,
         "pages_attempted": 4,
         "pages_succeeded": 4,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 1364995,
+        "raw_html_tokens": 1366330,
         "cleaned_markdown_tokens": 2110,
         "token_savings_pct": 99.85,
-        "llm_calls": 1,
+        "llm_calls": 2,
         "llm_provider_used": "groq",
-        "input_tokens": 2570,
-        "output_tokens": 311,
-        "estimated_cost_usd": 0.0033,
+        "input_tokens": 5886,
+        "output_tokens": 619,
+        "estimated_cost_usd": 0.0071848,
         "search_calls": 1,
-        "retries": 3,
+        "retries": 4,
         "budget_exhausted": false,
         "warnings": []
       },
-      "errors": [
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m17.016766598s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'model': 'gemini-3.8-flash', 'location': 'global'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69677s'}]}} | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-3.8-flash, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 19h21m16.522708897s.', 'status': 'RESOURCE_EXHAUSTED', 'details': [{'@type': 'type.googleapis.com/google.rpc.Help', 'links': [{'description': 'Learn more about Gemini API quotas', 'url': 'https://aistudio.google.com/docs/rate-limits'}]}, {'@type': 'type.googleapis.com/google.rpc.QuotaFailure', 'violations': [{'description': 'Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.', 'quotaMetric': 'generativelanguage.googleapis.com/generate_content_free_tier_requests', 'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaDimensions': {'location': 'global', 'model': 'gemini-3.8-flash'}, 'quotaValue': '20'}]}, {'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '69676s'}]}}"
-      ]
+      "errors": []
     }
   ]
 }

@@ -2,12 +2,13 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from typing import Any, TypedDict
 
 from langgraph.graph import END, StateGraph
 
 from lead_enrichment.cleaner import CleanedPage, clean_html, deduplicate_pages
-from lead_enrichment.config import Settings, normalize_domain
+from lead_enrichment.config import Settings, normalize_domain, sanitize_error_message
 from lead_enrichment.crawler import PlaywrightCrawler
 from lead_enrichment.discovery import (
     LinkCandidate,
@@ -16,7 +17,12 @@ from lead_enrichment.discovery import (
     select_targeted_next_pages,
 )
 from lead_enrichment.llm import ExtractedIntelDraft, LLMCallMetrics, LLMClient
-from lead_enrichment.models import CompanyIntelligence, DomainTelemetry, LeadershipMember
+from lead_enrichment.models import (
+    CompanyIntelligence,
+    DomainTelemetry,
+    LeadershipMember,
+    PipelineEvent,
+)
 from lead_enrichment.search import SearchEnricher, SearchSnippet
 from lead_enrichment.verifier import verify_and_score
 
@@ -116,11 +122,34 @@ def build_enrichment_graph(
     crawler: PlaywrightCrawler,
     llm: LLMClient,
     search: SearchEnricher,
+    on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> Any:
     """Compile the conditional per-domain LangGraph enrichment state machine."""
 
+    secrets = settings.active_secrets()
+
+    def _emit(
+        state: AgentState,
+        node: str,
+        summary: str,
+        status: str = "info",
+    ) -> None:
+        if on_event is None:
+            return
+        elapsed = round(max(0.0, time.perf_counter() - state["started_at"]), 3)
+        on_event(
+            PipelineEvent(
+                domain=state["domain"],
+                node=node,
+                summary=summary,
+                status=status,  # type: ignore[arg-type]
+                timestamp_s=elapsed,
+            )
+        )
+
     async def crawl_home(state: AgentState) -> dict[str, Any]:
         url = state["normalized_url"]
+        _emit(state, "crawl_home", f"Retrieving homepage {url}")
         res = await crawler.fetch_page(state["domain"], url)
         attempted = 1
         retries = res.retries
@@ -129,6 +158,8 @@ def build_enrichment_graph(
         # If bare apex domain fails with a network/TLS/timeout error, try https://www.<domain> once
         if res.error_type in ("network", "timeout") and not state["domain"].startswith("www."):
             www_url = f"https://www.{state['domain']}"
+            res_msg = f"Apex failed ({res.error_type}); retrying {www_url}"
+            _emit(state, "crawl_home", res_msg, "partial")
             www_res = await crawler.fetch_page(state["domain"], www_url)
             attempted += 1
             retries += www_res.retries
@@ -140,7 +171,9 @@ def build_enrichment_graph(
         errors = list(state["errors"])
 
         if res.error_type is not None:
-            errors.append(f"Homepage {res.error_type}: {res.error_message or res.url}")
+            safe_err = sanitize_error_message(res.error_message or res.url, secrets)
+            errors.append(f"Homepage {res.error_type}: {safe_err}")
+            _emit(state, "crawl_home", f"Homepage {res.error_type}: {safe_err}", "failed")
             return {
                 "home_succeeded": False,
                 "visited_urls": visited_urls,
@@ -155,6 +188,15 @@ def build_enrichment_graph(
         candidates = extract_internal_candidates(res.final_url or res.url, res.html)
         if res.final_url:
             visited_urls.append(res.final_url)
+        _emit(
+            state,
+            "dom_preprocess",
+            (
+                f"Cleaned homepage DOM ({cleaned.raw_html_tokens:,} -> "
+                f"{cleaned.cleaned_tokens:,} est. tokens); discovered {len(candidates)} candidate links"
+            ),
+            "ok",
+        )
         return {
             "home_succeeded": True,
             "visited_urls": visited_urls,
@@ -181,8 +223,10 @@ def build_enrichment_graph(
         initial_limit = min(2, remaining_pages)
         targets = select_initial_targets(state["candidate_links"], max_links=initial_limit)
         if not targets:
+            _emit(state, "plan_and_crawl_initial", "No initial subpages selected", "info")
             return {}
 
+        _emit(state, "plan_and_crawl_initial", f"Crawling {len(targets)} initial discovered subpage(s)")
         fetched = await crawler.fetch_many(state["domain"], targets)
         all_pages = list(state["pages"])
         visited = list(state["visited_urls"])
@@ -198,7 +242,8 @@ def build_enrichment_graph(
                 visited.append(res.final_url)
             retries += res.retries
             if res.error_type is not None:
-                errors.append(f"{res.url} -> {res.error_type}: {res.error_message}")
+                safe_err = sanitize_error_message(res.error_message or res.error_type, secrets)
+                errors.append(f"{res.url} -> {res.error_type}: {safe_err}")
                 continue
             succeeded += 1
             cleaned = clean_html(res.final_url or res.url, res.html)
@@ -209,6 +254,12 @@ def build_enrichment_graph(
 
         unique_pages, dropped = deduplicate_pages(all_pages)
         clean_tok = sum(p.cleaned_tokens for p in unique_pages)
+        _emit(
+            state,
+            "dom_preprocess",
+            f"Preprocessed {succeeded} page(s); kept {len(unique_pages)} unique ({dropped} deduplicated)",
+            "ok",
+        )
         return {
             "visited_urls": visited,
             "pages": unique_pages,
@@ -224,6 +275,7 @@ def build_enrichment_graph(
 
     async def extract_intel(state: AgentState) -> dict[str, Any]:
         if _total_tokens_used(state["llm_metrics"]) >= settings.max_tokens_per_domain:
+            _emit(state, "extract_intel", "Token budget exhausted before LLM extraction", "partial")
             return {"budget_exhausted": True}
 
         errors = list(state["errors"])
@@ -232,13 +284,29 @@ def build_enrichment_graph(
             draft, metrics = await llm.extract_intelligence(state["domain"], state["pages"])
             metrics_list.append(metrics)
             exhausted = _total_tokens_used(metrics_list) >= settings.max_tokens_per_domain
+            if metrics.provider != "gemini" or metrics.model != settings.gemini_model:
+                _emit(
+                    state,
+                    "provider_fallback",
+                    f"Using fallback LLM {metrics.provider}:{metrics.model} (retries: {metrics.retries})",
+                    "partial",
+                )
+            _emit(
+                state,
+                "extract_intel",
+                f"Structured extraction via {metrics.provider}:{metrics.model}"
+                + (" [replay cache]" if metrics.from_cache else ""),
+                "ok",
+            )
             return {
                 "draft": draft,
                 "llm_metrics": metrics_list,
                 "budget_exhausted": exhausted,
             }
         except Exception as exc:
-            errors.append(f"LLM extraction failed: {exc}")
+            safe_exc = sanitize_error_message(exc, secrets)
+            errors.append(f"LLM extraction failed: {safe_exc}")
+            _emit(state, "extract_intel", f"LLM extraction failed: {safe_exc}", "failed")
             return {"errors": errors}
 
     def route_after_extract(state: AgentState) -> str:
@@ -290,6 +358,11 @@ def build_enrichment_graph(
         if not next_urls:
             return {"expansion_hops": state["expansion_hops"] + 1}
 
+        _emit(
+            state,
+            "select_next_pages_and_crawl",
+            f"Targeted navigation for missing fields ({', '.join(missing)}): {len(next_urls)} page(s)",
+        )
         fetched = await crawler.fetch_many(state["domain"], next_urls)
         all_pages = list(state["pages"])
         visited = list(state["visited_urls"])
@@ -305,7 +378,8 @@ def build_enrichment_graph(
                 visited.append(res.final_url)
             retries += res.retries
             if res.error_type is not None:
-                errors.append(f"{res.url} -> {res.error_type}: {res.error_message}")
+                safe_err = sanitize_error_message(res.error_message or res.error_type, secrets)
+                errors.append(f"{res.url} -> {res.error_type}: {safe_err}")
                 continue
             succeeded += 1
             cleaned = clean_html(res.final_url or res.url, res.html)
@@ -316,6 +390,12 @@ def build_enrichment_graph(
 
         unique_pages, dropped = deduplicate_pages(all_pages)
         clean_tok = sum(p.cleaned_tokens for p in unique_pages)
+        _emit(
+            state,
+            "dom_preprocess",
+            f"Preprocessed {succeeded} page(s); kept {len(unique_pages)} unique ({dropped} deduplicated)",
+            "ok",
+        )
         return {
             "visited_urls": visited,
             "pages": unique_pages,
@@ -340,15 +420,24 @@ def build_enrichment_graph(
         metrics_list = list(state["llm_metrics"])
 
         if not state["home_succeeded"]:
+            _emit(state, "enrich_via_search", "Homepage unavailable; running search recovery", "partial")
             res = await search.enrich_blocked_domain(state["domain"], remaining_calls)
             warnings.extend(res.warnings)
             metrics_list.extend(res.llm_metrics)
+            if any("fallback" in w.lower() for w in res.warnings):
+                _emit(state, "provider_fallback", "Search fell back to secondary search provider", "partial")
             if res.fallback_overview or res.fallback_icp or res.fallback_company_name:
                 draft = ExtractedIntelDraft(
                     company_name=res.fallback_company_name,
                     company_overview=res.fallback_overview,
                     target_audience_icp=res.fallback_icp,
                 )
+            _emit(
+                state,
+                "enrich_via_search",
+                f"Search recovery completed ({res.search_calls} call(s), {len(res.leaders)} leader(s))",
+                "ok" if res.leaders or res.fallback_overview else "partial",
+            )
             return {
                 "draft": draft,
                 "search_leaders": res.leaders,
@@ -371,6 +460,7 @@ def build_enrichment_graph(
             for m in (draft.leadership if draft else [])
         ]
         company_name = draft.company_name if draft else None
+        _emit(state, "enrich_via_search", "Searching external sources for founder/LinkedIn gaps")
         res = await search.enrich_leadership(
             state["domain"],
             company_name,
@@ -379,6 +469,14 @@ def build_enrichment_graph(
         )
         warnings.extend(res.warnings)
         metrics_list.extend(res.llm_metrics)
+        if any("fallback" in w.lower() for w in res.warnings):
+            _emit(state, "provider_fallback", "Search fell back to DuckDuckGo", "partial")
+        _emit(
+            state,
+            "enrich_via_search",
+            f"Leadership search finished ({res.search_calls} call(s), {len(res.leaders)} total leader(s))",
+            "ok",
+        )
         return {
             "search_leaders": res.leaders,
             "search_snippets": res.snippets,
@@ -431,6 +529,19 @@ def build_enrichment_graph(
             errors=list(state["errors"]),
             home_succeeded=state["home_succeeded"],
         )
+        verified_prov = sum(1 for p in intel.provenance if p.verified)
+        _emit(
+            state,
+            "verify_and_score",
+            f"Verified {verified_prov}/{len(intel.provenance)} provenance item(s); confidence {intel.confidence_score:.2f}",
+            "ok" if intel.status == "success" else ("partial" if intel.status == "partial" else "failed"),
+        )
+        _emit(
+            state,
+            "complete",
+            f"Finished with status '{intel.status}' (score {intel.confidence_score:.2f})",
+            "ok" if intel.status == "success" else ("partial" if intel.status == "partial" else "failed"),
+        )
         return {"budget_exhausted": budget_exhausted, "result": intel}
 
     graph = StateGraph(AgentState)
@@ -476,11 +587,13 @@ async def enrich_domain(
     crawler: PlaywrightCrawler,
     llm: LLMClient,
     search: SearchEnricher,
+    on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> CompanyIntelligence:
     """Run the LangGraph enrichment workflow for a single domain with hard timeout isolation."""
     norm_domain = normalize_domain(domain)
     normalized_url = f"https://{norm_domain}"
     started = time.perf_counter()
+    secrets = settings.active_secrets()
 
     initial_state: AgentState = {
         "domain": norm_domain,
@@ -508,7 +621,7 @@ async def enrich_domain(
         "result": None,
     }
 
-    compiled = build_enrichment_graph(settings, crawler, llm, search)
+    compiled = build_enrichment_graph(settings, crawler, llm, search, on_event=on_event)
     latest_state: AgentState = dict(initial_state)  # type: ignore[assignment]
 
     async def _run_stream() -> CompanyIntelligence | None:
@@ -528,6 +641,16 @@ async def enrich_domain(
             "errors": [*latest_state["errors"], f"Domain exceeded timeout of {settings.domain_timeout_s}s"],
         }
         telemetry = _aggregate_telemetry(timeout_state)
+        if on_event is not None:
+            on_event(
+                PipelineEvent(
+                    domain=norm_domain,
+                    node="complete",
+                    summary=f"Timeout exceeded ({settings.domain_timeout_s}s); preserved partial state",
+                    status="partial",
+                    timestamp_s=round(time.perf_counter() - started, 3),
+                )
+            )
         return verify_and_score(
             domain=timeout_state["domain"],
             normalized_url=timeout_state["normalized_url"],
@@ -541,12 +664,23 @@ async def enrich_domain(
         )
     except Exception as exc:
         duration_s = round(time.perf_counter() - started, 3)
+        safe_exc = sanitize_error_message(exc, secrets)
+        if on_event is not None:
+            on_event(
+                PipelineEvent(
+                    domain=norm_domain,
+                    node="complete",
+                    summary=f"Unhandled error: {safe_exc}",
+                    status="failed",
+                    timestamp_s=duration_s,
+                )
+            )
         return CompanyIntelligence(
             domain=norm_domain,
             normalized_url=normalized_url,
             status="failed",
             telemetry=DomainTelemetry(duration_s=duration_s),
-            errors=[f"Unhandled domain pipeline error: {exc}"],
+            errors=[f"Unhandled domain pipeline error: {safe_exc}"],
         )
 
     duration_s = round(time.perf_counter() - started, 3)

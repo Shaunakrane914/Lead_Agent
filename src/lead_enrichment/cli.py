@@ -15,7 +15,7 @@ from lead_enrichment.crawler import CrawlPageResult, PlaywrightCrawler
 from lead_enrichment.exporters import export_csv, export_html_report, export_json
 from lead_enrichment.graph import enrich_domain
 from lead_enrichment.llm import LLMClient, ProviderCaller
-from lead_enrichment.models import CompanyIntelligence, RunReport
+from lead_enrichment.models import CompanyIntelligence, PipelineEvent, RunReport
 from lead_enrichment.search import SearchCaller, SearchEnricher
 from lead_enrichment.telemetry import build_run_report
 
@@ -94,6 +94,7 @@ async def run_batch(
     groq_caller: ProviderCaller | None = None,
     tavily_caller: SearchCaller | None = None,
     ddg_caller: SearchCaller | None = None,
+    on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> RunReport:
     """Execute parallel bounded domain enrichment and write JSON/CSV/HTML deliverables."""
     normalized_domains = deduplicate_domains(list(domains))
@@ -126,7 +127,14 @@ async def run_batch(
                 async def _worker(idx: int, dom: str) -> None:
                     async with semaphore:
                         progress.update(task_ids[dom], description=f"[yellow]{dom}[/yellow] enriching...")
-                        res = await enrich_domain(dom, settings, crawler, llm_client, search_enricher)
+                        res = await enrich_domain(
+                            dom,
+                            settings,
+                            crawler,
+                            llm_client,
+                            search_enricher,
+                            on_event=on_event,
+                        )
                         results_by_index[idx] = res
                         progress.update(
                             task_ids[dom],
@@ -139,7 +147,12 @@ async def run_batch(
             async def _quiet_worker(idx: int, dom: str) -> None:
                 async with semaphore:
                     results_by_index[idx] = await enrich_domain(
-                        dom, settings, crawler, llm_client, search_enricher
+                        dom,
+                        settings,
+                        crawler,
+                        llm_client,
+                        search_enricher,
+                        on_event=on_event,
                     )
 
             await asyncio.gather(*(_quiet_worker(i, d) for i, d in enumerate(normalized_domains)))

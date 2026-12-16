@@ -12,7 +12,13 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, ValidationError
 
 from lead_enrichment.cleaner import CleanedPage
-from lead_enrichment.config import ReplayMode, Settings, estimate_cost_usd, normalize_domain
+from lead_enrichment.config import (
+    ReplayMode,
+    Settings,
+    estimate_cost_usd,
+    normalize_domain,
+    sanitize_error_message,
+)
 from lead_enrichment.models import FieldProvenance
 
 SYSTEM_PROMPT = """You are a precise B2B company intelligence extractor.
@@ -341,14 +347,14 @@ class LLMClient:
                     return draft, metrics
                 except Exception as exc:
                     failures += 1
-                    msg = str(exc) or type(exc).__name__
+                    msg = sanitize_error_message(exc, self.settings.active_secrets()) or type(exc).__name__
                     errors.append(f"{provider_label}: {msg}")
-                    if any(code in msg for code in ("404", "503", "UNAVAILABLE")) or isinstance(
-                        exc, TimeoutError
-                    ):
+                    if any(code in msg for code in ("404", "503", "UNAVAILABLE")):
                         self._unhealthy_models.add(provider_label)
                         break
-                    if any(code in msg for code in ("429", "RESOURCE_EXHAUSTED")):
+                    if isinstance(exc, TimeoutError) or any(
+                        code in msg for code in ("429", "RESOURCE_EXHAUSTED")
+                    ):
                         break
                     if attempt_idx + 1 < max_attempts_per_model:
                         await asyncio.sleep(0.25)
