@@ -87,6 +87,7 @@ def test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache(
     settings = Settings(
         _env_file=None,
         gemini_api_key="fake-gem",
+        gemini_fallback_models=[],
         groq_api_key="fake-groq",
         max_extract_retries=1,
         cache_dir=tmp_path,
@@ -118,3 +119,37 @@ def test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache(
     assert replayed_draft.company_name == "Acme"
     assert replayed_metrics.from_cache is True
     assert replayed_metrics.provider == "groq"
+
+
+def test_llm_rotates_gemini_fallback_models_on_503(tmp_path: Path) -> None:
+    tried_models: list[str] = []
+
+    async def model_aware_gemini(sys_p: str, usr_p: str, model_name: str = "") -> ProviderResponse:
+        tried_models.append(model_name)
+        if model_name == "gemini-3.5-flash-lite":
+            raise RuntimeError("503 UNAVAILABLE")
+        return ProviderResponse(
+            raw_text=(
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
+                '"target_audience_icp": "Developers", "contact_points": [], '
+                '"leadership": [], "provenance": []}'
+            ),
+            provider="gemini",
+            model=model_name,
+            input_tokens=150,
+            output_tokens=50,
+        )
+
+    page = clean_html("https://acme.ai", "<html><body><main><p>Acme builds APIs.</p></main></body></html>")
+    settings = Settings(
+        _env_file=None,
+        gemini_api_key="fake-gem",
+        gemini_model="gemini-3.5-flash-lite",
+        gemini_fallback_models=["gemini-3.7-flash"],
+        cache_dir=tmp_path,
+    )
+    client = LLMClient(settings, gemini_caller=model_aware_gemini)
+    draft, metrics = asyncio.run(client.extract_intelligence("acme.ai", [page]))
+    assert draft.company_name == "Acme"
+    assert metrics.model == "gemini-3.7-flash"
+    assert tried_models == ["gemini-3.5-flash-lite", "gemini-3.7-flash"]

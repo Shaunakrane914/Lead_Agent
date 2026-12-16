@@ -18,6 +18,13 @@ class ReplayMode(StrEnum):
 
 # Documented USD pricing per 1M (input, output) tokens.
 MODEL_PRICING_PER_1M: dict[str, tuple[float, float]] = {
+    "gemini-3.8-flash": (0.75, 3.75),
+    "gemini-3.7-flash": (0.50, 2.50),
+    "gemini-3.6-flash": (0.50, 2.50),
+    "gemini-3.5-flash-lite": (0.10, 0.40),
+    "gemini-4-argon": (0.50, 2.00),
+    "gemini-4-neon": (3.00, 15.00),
+    "gemini-4-carbon": (4.00, 20.00),
     "gemini-2.5-flash": (0.30, 2.50),
     "gemini-2.5-pro": (1.25, 10.00),
     "gemini-2.0-flash": (0.10, 0.40),
@@ -82,7 +89,10 @@ class Settings(BaseSettings):
 
     # API Keys & Models
     gemini_api_key: str | None = Field(default=None)
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
+    gemini_fallback_models: list[str] = Field(
+        default_factory=lambda: ["gemini-3.7-flash", "gemini-3.8-flash"]
+    )
     groq_api_key: str | None = Field(default=None)
     groq_model: str = Field(default="llama-3.3-70b-versatile")
     tavily_api_key: str | None = Field(default=None)

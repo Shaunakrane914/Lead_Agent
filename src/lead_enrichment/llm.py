@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import hashlib
+import inspect
 import json
 import re
 from collections.abc import Awaitable, Callable
@@ -24,7 +26,7 @@ Rules:
 2. target_audience_icp: Specific Ideal Customer Profile / target audience (e.g. "Backend developers and platform engineering teams"). Return null if unclear.
 3. contact_points: Public/generic company emails (e.g. support@, sales@, hello@, contact@) found in the provided text or pre-captured signals. NEVER invent or guess an email.
 4. leadership: Key founders, executives, or leadership members explicitly mentioned in the content (with role/title and LinkedIn URL ONLY if explicitly present in the content or signals). NEVER invent names or LinkedIn URLs.
-5. provenance: For every populated field (company_overview, target_audience_icp, contact_points, leadership), include the exact source_url and a short verbatim supporting_excerpt copied directly from the provided content.
+5. provenance: For every populated field (company_overview, target_audience_icp, contact_points, leadership), include the exact source_url and a short verbatim supporting_excerpt copied directly from the page text (or the exact email address / LinkedIn URL itself).
 
 Output ONLY a single valid JSON object with keys:
 {
@@ -188,8 +190,17 @@ class LLMClient:
         self._gemini_caller = gemini_caller
         self._groq_caller = groq_caller
 
-    async def _call_gemini(self, system_prompt: str, user_prompt: str) -> ProviderResponse:
+    async def _call_gemini(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        model_name: str | None = None,
+    ) -> ProviderResponse:
+        target_model = model_name or self.settings.gemini_model
         if self._gemini_caller is not None:
+            sig = inspect.signature(self._gemini_caller)
+            if len(sig.parameters) >= 3:
+                return await self._gemini_caller(system_prompt, user_prompt, target_model)  # type: ignore[call-arg]
             return await self._gemini_caller(system_prompt, user_prompt)
         if not self.settings.gemini_api_key:
             raise RuntimeError("GEMINI_API_KEY is not configured")
@@ -198,22 +209,30 @@ class LLMClient:
         from google.genai import types
 
         client = genai.Client(api_key=self.settings.gemini_api_key)
-        response = await client.aio.models.generate_content(
-            model=self.settings.gemini_model,
-            contents=user_prompt,
-            config=types.GenerateContentConfig(
-                system_instruction=system_prompt,
-                temperature=0.0,
-                response_mime_type="application/json",
-            ),
-        )
+        try:
+            response = await asyncio.wait_for(
+                client.aio.models.generate_content(
+                    model=target_model,
+                    contents=user_prompt,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        temperature=0.0,
+                        response_mime_type="application/json",
+                    ),
+                ),
+                timeout=20.0,
+            )
+        finally:
+            if hasattr(client.aio, "aclose"):
+                await client.aio.aclose()
+
         usage = getattr(response, "usage_metadata", None)
         in_tok = getattr(usage, "prompt_token_count", None) if usage is not None else None
         out_tok = getattr(usage, "candidates_token_count", None) if usage is not None else None
         return ProviderResponse(
             raw_text=response.text or "",
             provider="gemini",
-            model=self.settings.gemini_model,
+            model=target_model,
             input_tokens=int(in_tok) if in_tok is not None else None,
             output_tokens=int(out_tok) if out_tok is not None else None,
         )
@@ -227,14 +246,17 @@ class LLMClient:
         from groq import AsyncGroq
 
         client = AsyncGroq(api_key=self.settings.groq_api_key)
-        completion = await client.chat.completions.create(
-            model=self.settings.groq_model,
-            temperature=0.0,
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
+        completion = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=self.settings.groq_model,
+                temperature=0.0,
+                response_format={"type": "json_object"},
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            ),
+            timeout=35.0,
         )
         usage = getattr(completion, "usage", None)
         in_tok = getattr(usage, "prompt_tokens", None) if usage is not None else None
@@ -266,21 +288,32 @@ class LLMClient:
             cached = _CachedLLMPayload.model_validate_json(cache_path.read_text(encoding="utf-8"))
             return cached.draft, cached.metrics.model_copy(update={"from_cache": True})
 
-        providers: list[tuple[str, ProviderCaller]] = []
+        attempts: list[tuple[str, str, Callable[[str, str], Awaitable[ProviderResponse]]]] = []
         if self._gemini_caller is not None or self.settings.gemini_api_key:
-            providers.append(("gemini", self._call_gemini))
+            seen_gem: set[str] = set()
+            gem_models = [self.settings.gemini_model, *self.settings.gemini_fallback_models]
+            for m in gem_models:
+                if m and m not in seen_gem:
+                    seen_gem.add(m)
+                    attempts.append(
+                        (
+                            f"gemini:{m}",
+                            m,
+                            lambda sp, up, model_id=m: self._call_gemini(sp, up, model_id),
+                        )
+                    )
         if self._groq_caller is not None or self.settings.groq_api_key:
-            providers.append(("groq", self._call_groq))
+            attempts.append(("groq", self.settings.groq_model, self._call_groq))
 
-        if not providers:
+        if not attempts:
             raise RuntimeError("No LLM provider configured (set GEMINI_API_KEY or GROQ_API_KEY)")
 
-        max_attempts_per_provider = 1 + self.settings.max_extract_retries
+        max_attempts_per_model = 1 + self.settings.max_extract_retries
         failures = 0
         errors: list[str] = []
 
-        for provider_name, caller in providers:
-            for _ in range(max_attempts_per_provider):
+        for provider_label, _model_name, caller in attempts:
+            for attempt_idx in range(max_attempts_per_model):
                 try:
                     resp = await caller(SYSTEM_PROMPT, user_prompt)
                     draft = parse_json_payload(resp.raw_text)
@@ -303,7 +336,13 @@ class LLMClient:
                     return draft, metrics
                 except Exception as exc:
                     failures += 1
-                    errors.append(f"{provider_name}: {exc}")
+                    msg = str(exc)
+                    errors.append(f"{provider_label}: {msg}")
+                    # Rotate immediately to next fallback model on 404/429/503 availability errors
+                    if any(code in msg for code in ("404", "429", "503", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
+                        break
+                    if attempt_idx + 1 < max_attempts_per_model:
+                        await asyncio.sleep(0.25)
 
         raise RuntimeError("All LLM providers failed: " + " | ".join(errors))
 

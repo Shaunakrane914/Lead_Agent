@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from typing import Literal
 from urllib.parse import urlparse, urlunparse
@@ -93,7 +94,8 @@ def verify_and_score(
     known_linkedin_urls: set[str] = set()
 
     for page in pages:
-        page_blob = _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)}")
+        ld_blob = json.dumps(page.json_ld_objects[:5], ensure_ascii=False) if page.json_ld_objects else ""
+        page_blob = _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)} {ld_blob}")
         corpus_by_url[page.url] = page_blob
         all_corpus_texts.append(page_blob)
         for email in page.emails:
@@ -215,6 +217,10 @@ def verify_and_score(
             matched, method = _excerpt_matches_corpus(item.supporting_excerpt, target_corpora)
             if not matched and target_corpora != all_corpus_texts:
                 matched, method = _excerpt_matches_corpus(item.supporting_excerpt, all_corpus_texts)
+            if not matched and item.field_name == "contact_points":
+                excerpt_low = item.supporting_excerpt.lower()
+                if any(c.email in excerpt_low for c in verified_contacts):
+                    matched, method = True, "verified_email_match"
             verified_provenance.append(
                 item.model_copy(update={"verified": matched, "verification_method": method})
             )

@@ -40,10 +40,10 @@ def test_telemetry_allows_none_tokens_without_fabrication() -> None:
 
 
 def test_estimate_cost_usd_returns_none_when_tokens_missing() -> None:
-    assert estimate_cost_usd("gemini-2.5-flash", None, 100) is None
-    assert estimate_cost_usd("gemini-2.5-flash", 100, None) is None
-    cost = estimate_cost_usd("gemini-2.5-flash", 1_000_000, 1_000_000)
-    assert cost is not None and cost > 0.0
+    assert estimate_cost_usd("gemini-3.8-flash", None, 100) is None
+    assert estimate_cost_usd("gemini-3.8-flash", 100, None) is None
+    cost = estimate_cost_usd("gemini-3.8-flash", 1_000_000, 1_000_000)
+    assert cost == 4.5
 
 
 def test_settings_defaults_and_replay_enum() -> None:

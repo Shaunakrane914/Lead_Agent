@@ -157,3 +157,54 @@ def test_verifier_rejects_unverified_search_leader_not_in_corpus() -> None:
         home_succeeded=True,
     )
     assert res.leadership == []
+
+
+def test_verifier_accepts_leaders_and_provenance_from_json_ld() -> None:
+    page = clean_html(
+        "https://postman.com",
+        (
+            "<html><head>"
+            '<script type="application/ld+json">'
+            '{"@type":"Organization","name":"Postman","founder":[{"@type":"Person","name":"Abhinav Asthana"}]}'
+            "</script></head>"
+            "<body><main><p>Postman is an API platform for developers.</p></main></body></html>"
+        ),
+    )
+    draft = ExtractedIntelDraft(
+        company_name="Postman",
+        company_overview="Postman is an API platform. Teams collaborate on APIs.",
+        target_audience_icp="Developers",
+        leadership=[
+            ExtractedLeaderDraft(
+                name="Abhinav Asthana",
+                role="Founder",
+                source_url="https://postman.com",
+                supporting_excerpt='"name": "Abhinav Asthana"',
+            )
+        ],
+        provenance=[
+            FieldProvenance(
+                field_name="leadership",
+                value_summary="Abhinav Asthana",
+                source_url="https://postman.com",
+                supporting_excerpt='"founder": [{"@type": "Person", "name": "Abhinav Asthana"}]',
+                verified=False,
+                verification_method="pending",
+            )
+        ],
+    )
+    res = verify_and_score(
+        domain="postman.com",
+        normalized_url="https://postman.com",
+        pages=[page],
+        draft=draft,
+        search_leaders=[],
+        search_snippets=[],
+        telemetry=DomainTelemetry(duration_s=1.0),
+        errors=[],
+        home_succeeded=True,
+    )
+    assert len(res.leadership) == 1
+    assert res.leadership[0].name == "Abhinav Asthana"
+    assert res.provenance[0].verified is True
+    assert not any("Abhinav Asthana" in w for w in res.telemetry.warnings)

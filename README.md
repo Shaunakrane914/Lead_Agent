@@ -27,7 +27,7 @@ flowchart LR
 ### Key Capabilities
 - **Conditional LangGraph Agent:** Inspects missing fields (`company_overview`, `target_audience_icp`, `contact_points`, `leadership`) and dynamically selects unvisited high-signal pages (e.g., `/team`, `/pricing`, `/contact`) rather than blindly crawling fixed URLs.
 - **Token-Optimized DOM Cleaning & Injection Defense:** Captures `mailto:`, `linkedin.com/in/`, and JSON-LD metadata before stripping `<script>`, `<style>`, `<svg>`, hidden elements, comments, and nav/footer boilerplate. Neutralizes prompt-injection payloads and deduplicates near-duplicate pages via SHA-256 + 64-bit SimHash.
-- **Provider Resilience:** Primary `gemini-2.5-flash` via `google-genai`, automatic retry on malformed JSON/transient failures, automatic fallback to Groq (`llama-3.3-70b-versatile`), and bounded Tavily -> DuckDuckGo fallback for missing founder LinkedIn profiles.
+- **Provider Resilience:** Primary `gemini-3.5-flash-lite` via `google-genai` (with automatic rotation across `gemini-3.7-flash` / `gemini-3.8-flash` on 429/503), automatic retry on malformed JSON/transient failures, automatic fallback to Groq (`llama-3.3-70b-versatile`), and bounded Tavily -> DuckDuckGo fallback for missing founder LinkedIn profiles.
 - **Field-Level Provenance & Independent Scoring:** Every extracted field carries a `source_url` and verbatim `supporting_excerpt`. Ungrounded emails or fabricated LinkedIn URLs are dropped/cleared. Final confidence separates **Completeness** (`0.55` weight) from **Evidence Reliability** (`0.45` weight):
   `confidence_score = 0.55 * completeness_score + 0.45 * reliability_score`.
 - **Full vs. HTML-Only Offline Replay:**
