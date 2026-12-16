@@ -3,6 +3,7 @@ FROM python:3.13-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PYTHONPATH=/app:/app/src \
     PORT=8501
 
 WORKDIR /app
@@ -23,7 +24,7 @@ COPY eval ./eval
 COPY app.py ./
 COPY tests/fixtures/replay ./tests/fixtures/replay
 
-RUN pip install --no-cache-dir --no-deps --no-build-isolation . \
+RUN pip install --no-cache-dir --no-deps . \
     && chown -R appuser:appuser /app
 
 USER appuser
