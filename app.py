@@ -244,15 +244,15 @@ def _render_domain_input_section(wants_live: bool, server_settings: Settings) ->
     st.subheader("1. Target Domains")
 
     preset_cols = st.columns([2.2, 1.1, 1.1, 1.1, 1.0])
-    if preset_cols[0].button("Load Mandatory 3", use_container_width=True):
+    if preset_cols[0].button("Load Mandatory 3", width="stretch"):
         st.session_state["domain_text"] = "\n".join(default_demo_domains())
-    if preset_cols[1].button("postman.com", use_container_width=True):
+    if preset_cols[1].button("postman.com", width="stretch"):
         st.session_state["domain_text"] = "postman.com"
-    if preset_cols[2].button("supabase.com", use_container_width=True):
+    if preset_cols[2].button("supabase.com", width="stretch"):
         st.session_state["domain_text"] = "supabase.com"
-    if preset_cols[3].button("vapi.ai", use_container_width=True):
+    if preset_cols[3].button("vapi.ai", width="stretch"):
         st.session_state["domain_text"] = "vapi.ai"
-    if preset_cols[4].button("Clear", use_container_width=True):
+    if preset_cols[4].button("Clear", width="stretch"):
         st.session_state["domain_text"] = ""
 
     in_col, up_col = st.columns([2.0, 1.0])
@@ -370,7 +370,7 @@ def _render_company_workspace(item: CompanyIntelligence, is_demo: bool) -> None:
                     for c in item.contact_points
                 ]
             )
-            st.dataframe(contact_df, use_container_width=True, hide_index=True)
+            st.dataframe(contact_df, width="stretch", hide_index=True)
         else:
             st.caption("No verified public contact emails found.")
 
@@ -391,7 +391,7 @@ def _render_company_workspace(item: CompanyIntelligence, is_demo: bool) -> None:
             )
             st.dataframe(
                 leader_df,
-                use_container_width=True,
+                width="stretch",
                 hide_index=True,
                 column_config={
                     "LinkedIn": st.column_config.LinkColumn("LinkedIn"),
@@ -515,7 +515,7 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
             }
         )
     telemetry_df = pd.DataFrame(rows)
-    st.dataframe(telemetry_df, use_container_width=True, hide_index=True)
+    st.dataframe(telemetry_df, width="stretch", hide_index=True)
 
     chart_df = pd.DataFrame(
         [
@@ -541,7 +541,7 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
                 )
                 .properties(height=max(140, 42 * len(chart_df)))
             )
-            st.altair_chart(savings_chart, use_container_width=True)
+            st.altair_chart(savings_chart, width="stretch")
         with c2:
             st.caption("Per-Domain Pipeline Duration (s)")
             dur_chart = (
@@ -554,7 +554,7 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
                 )
                 .properties(height=max(140, 42 * len(chart_df)))
             )
-            st.altair_chart(dur_chart, use_container_width=True)
+            st.altair_chart(dur_chart, width="stretch")
 
 
 def _render_exports_and_eval(bundle: FrontendRunBundle) -> None:
@@ -565,21 +565,21 @@ def _render_exports_and_eval(bundle: FrontendRunBundle) -> None:
         data=bundle.json_bytes,
         file_name="output.json",
         mime="application/json",
-        use_container_width=True,
+        width="stretch",
     )
     dl2.download_button(
         "Download output.csv",
         data=bundle.csv_bytes,
         file_name="output.csv",
         mime="text/csv",
-        use_container_width=True,
+        width="stretch",
     )
     dl3.download_button(
         "Download report.html",
         data=bundle.html_bytes,
         file_name="report.html",
         mime="text/html",
-        use_container_width=True,
+        width="stretch",
     )
 
     st.divider()
@@ -631,7 +631,7 @@ def _render_exports_and_eval(bundle: FrontendRunBundle) -> None:
         }
         for d in summary.domain_results
     ]
-    st.dataframe(pd.DataFrame(eval_rows), use_container_width=True, hide_index=True)
+    st.dataframe(pd.DataFrame(eval_rows), width="stretch", hide_index=True)
 
 
 def main() -> None:
@@ -768,7 +768,7 @@ def main() -> None:
                     for e in bundle.events
                 ]
             )
-            st.dataframe(trace_df, use_container_width=True, hide_index=True)
+            st.dataframe(trace_df, width="stretch", hide_index=True)
         else:
             st.caption("No node transition events captured.")
 
