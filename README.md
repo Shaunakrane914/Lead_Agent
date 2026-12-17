@@ -6,12 +6,13 @@ Given one or more company domains, the engine dynamically crawls high-signal pag
 
 ---
 
-## Deployment Status & Public Demo Note
+## Live Deployment & Public Demo
 
-- **Interactive Web App (`app.py`):** Verified locally via Playwright on desktop (`1440x900`) and mobile (`390x844`), `streamlit.testing.v1.AppTest`, and containerized in `Dockerfile` (tested cleanly via GitHub Actions Docker healthcheck smoke job on `ubuntu-latest`).
-- **Cloud Hosting:** Neither Google Cloud Run billing/CLI (`gcloud`) nor an authenticated Streamlit Cloud deploy webhook is pre-provisioned in the local workspace, and no paid cloud resources were enabled automatically.
-  - **Free Public Offline Demo Option (Streamlit Community Cloud):** Connect `Shaunakrane914/Lead_Agent` (`main`, main file `app.py`) on [share.streamlit.io](https://share.streamlit.io). `app.py` bootstraps `src/` automatically for `pip install -r requirements.txt` environments, starts with zero secrets, defaults to **Public Demo Mode (Offline Replay)** using `tests/fixtures/replay/`, and keeps Live Mode disabled unless `APP_LIVE_ACCESS_KEY` and API keys are explicitly configured in app Secrets.
-  - **Restricted Live Mode Option:** Deploy the hardened container (`Dockerfile`) on **Google Cloud Run** with Secret Manager credentials and `APP_LIVE_ACCESS_KEY` set so public visitors cannot trigger uncontrolled Playwright crawls or paid LLM/Tavily calls.
+- **Public Demo App (Streamlit Community Cloud):** https://leadagent-yujydddryavhpauukcpfpd.streamlit.app/
+  - Defaults to **Public Demo Mode (Offline Replay)** using committed fixtures in `tests/fixtures/replay/` with zero secrets or API keys required.
+  - **Live Mode (Restricted)** remains locked unless `APP_LIVE_ACCESS_KEY` and provider credentials are explicitly configured by the owner.
+- **Verification Coverage:** Verified live on the public Streamlit Cloud URL above (`3/3` mandatory replay targets succeeded cleanly), locally via Playwright desktop (`1440x900`) and mobile (`390x844`), `streamlit.testing.v1.AppTest`, and containerized in `Dockerfile` (tested cleanly via GitHub Actions Docker healthcheck smoke job on `ubuntu-latest`).
+- **Restricted Live Mode Option (Google Cloud Run):** Deploy the hardened container (`Dockerfile`) on **Google Cloud Run** with Secret Manager credentials and `APP_LIVE_ACCESS_KEY` set so public visitors cannot trigger uncontrolled Playwright crawls or paid LLM/Tavily calls.
 
 ---
 
