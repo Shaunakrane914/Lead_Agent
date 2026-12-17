@@ -1,1 +1,1 @@
-"""Independent factual accuracy and resilience evaluation suite."""
+"""Weighted heuristic benchmark and resilience evaluation suite."""

@@ -1,17 +1,26 @@
 from __future__ import annotations
 
 import html
+import sys
 import threading
 import time
+from pathlib import Path
 from typing import Any
 
-import altair as alt
-import pandas as pd
-import streamlit as st
+# Ensure fresh-clone / Streamlit Community Cloud launches work without `pip install -e .`
+_REPO_ROOT = Path(__file__).resolve().parent
+for _path_candidate in (_REPO_ROOT, _REPO_ROOT / "src"):
+    _path_str = str(_path_candidate)
+    if _path_str not in sys.path:
+        sys.path.insert(0, _path_str)
 
-from eval.benchmark import evaluate_results, load_ground_truth
-from lead_enrichment.config import Settings
-from lead_enrichment.frontend_helpers import (
+import altair as alt  # noqa: E402
+import pandas as pd  # noqa: E402
+import streamlit as st  # noqa: E402
+
+from eval.benchmark import evaluate_results, load_ground_truth  # noqa: E402
+from lead_enrichment.config import Settings  # noqa: E402
+from lead_enrichment.frontend_helpers import (  # noqa: E402
     GROUND_TRUTH_PATH,
     FrontendRunBundle,
     check_live_rate_limit,
@@ -21,7 +30,7 @@ from lead_enrichment.frontend_helpers import (
     summarize_field_verification,
     verify_live_access_token,
 )
-from lead_enrichment.models import CompanyIntelligence, PipelineEvent
+from lead_enrichment.models import CompanyIntelligence, PipelineEvent  # noqa: E402
 
 st.set_page_config(
     page_title="Lead Intelligence Engine",
