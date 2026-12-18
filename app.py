@@ -459,16 +459,17 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
 
     if is_demo:
         st.info(
-            "Telemetry below reflects **Replayed Fixture Telemetry** measured across offline execution "
-            "(DOM cleaning percentages use deterministic `ceil(chars/4)` token estimation; stored LLM token "
-            "counts and estimated USD costs come directly from cached provider responses)."
+            "Offline fixtures exercise the pipeline without billable requests. "
+            "Cache hits are recorded separately. Live token counts and costs are unavailable."
         )
     else:
         st.info(
-            "Telemetry below reflects **Live Measured Telemetry**. DOM token reduction uses deterministic "
-            "`ceil(chars/4)` estimation; LLM token counts and costs show `N/A` whenever omitted by providers; "
-            "external search API fees are excluded."
+            "DOM reduction compares estimated HTML and Markdown sizes. Estimated prompt tokens "
+            "include instructions, metadata and repeated attempts. Provider usage and estimated "
+            "cost cover reported responses only and exclude search fees."
         )
+        if meta.usage_incomplete:
+            st.warning("Some provider attempts lack usage or pricing. Totals are incomplete.")
 
     total_n = max(1, meta.total_domains)
     kpi = st.columns(6)
@@ -501,15 +502,20 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
                 "Dedup": t.pages_deduplicated,
                 "Raw DOM Tokens (est.)": t.raw_html_tokens,
                 "Clean MD Tokens (est.)": t.cleaned_markdown_tokens,
-                "Token Savings % (est.)": t.token_savings_pct,
+                "DOM reduction % (est.)": t.token_savings_pct,
                 "Provider": t.llm_provider_used or "None",
-                "LLM Calls": t.llm_calls,
+                "LLM attempts": t.llm_attempts,
+                "LLM successful": t.llm_calls,
+                "LLM failures": t.llm_failures,
+                "LLM cache hits": t.llm_cache_hits,
+                "Search attempts": t.search_attempts,
+                "Prompt tokens (est.)": t.estimated_prompt_tokens,
                 "Input Tokens": t.input_tokens if t.input_tokens is not None else "N/A",
                 "Output Tokens": t.output_tokens if t.output_tokens is not None else "N/A",
                 "Est. Cost (USD)": (
                     f"${t.estimated_cost_usd:.6f}" if t.estimated_cost_usd is not None else "N/A"
                 ),
-                "Search Calls": t.search_calls,
+                "Search queries": t.search_calls,
                 "Retries": t.retries,
                 "Budget Exhausted": "Yes" if t.budget_exhausted else "No",
             }
@@ -521,7 +527,7 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
         [
             {
                 "Domain": r.domain,
-                "Token Savings % (est.)": r.telemetry.token_savings_pct,
+                "DOM reduction % (est.)": r.telemetry.token_savings_pct,
                 "Duration (s)": r.telemetry.duration_s,
             }
             for r in report.results
@@ -535,9 +541,9 @@ def _render_engineering_analytics(bundle: FrontendRunBundle) -> None:
                 alt.Chart(chart_df)
                 .mark_bar(color="#0F4C81", cornerRadiusTopRight=3, cornerRadiusBottomRight=3)
                 .encode(
-                    x=alt.X("Token Savings % (est.):Q", scale=alt.Scale(domain=[0, 100])),
+                    x=alt.X("DOM reduction % (est.):Q", scale=alt.Scale(domain=[0, 100])),
                     y=alt.Y("Domain:N", sort="-x"),
-                    tooltip=["Domain", "Token Savings % (est.)"],
+                    tooltip=["Domain", "DOM reduction % (est.)"],
                 )
                 .properties(height=max(140, 42 * len(chart_df)))
             )

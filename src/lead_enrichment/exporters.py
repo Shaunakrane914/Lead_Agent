@@ -50,6 +50,13 @@ def export_csv(report: RunReport, path: Path) -> Path:
         "total_tokens",
         "token_savings_pct",
         "estimated_cost_usd",
+        "llm_attempts",
+        "llm_calls",
+        "llm_failures",
+        "llm_cache_hits",
+        "estimated_prompt_tokens",
+        "usage_incomplete",
+        "search_attempts",
         "search_calls",
         "duration_s",
         "errors",
@@ -60,14 +67,14 @@ def export_csv(report: RunReport, path: Path) -> Path:
         for item in report.results:
             emails = " | ".join(c.email for c in item.contact_points)
             leaders = " | ".join(
-                f"{m.name} ({m.role})" + (f" [{m.linkedin_url}]" if m.linkedin_url else "")
+                f"{m.name} ({m.role})"
+                + ("" if m.verified else " [unverified]")
+                + (f" [{m.linkedin_url}]" if m.linkedin_url else "")
                 for m in item.leadership
             )
             in_tok = item.telemetry.input_tokens
             out_tok = item.telemetry.output_tokens
-            total_tok = (
-                (in_tok + out_tok) if (in_tok is not None and out_tok is not None) else ""
-            )
+            total_tok = (in_tok + out_tok) if (in_tok is not None and out_tok is not None) else ""
             writer.writerow(
                 {
                     "domain": _csv_safe(item.domain),
@@ -87,6 +94,13 @@ def export_csv(report: RunReport, path: Path) -> Path:
                         if item.telemetry.estimated_cost_usd is not None
                         else ""
                     ),
+                    "llm_attempts": item.telemetry.llm_attempts,
+                    "llm_calls": item.telemetry.llm_calls,
+                    "llm_failures": item.telemetry.llm_failures,
+                    "llm_cache_hits": item.telemetry.llm_cache_hits,
+                    "estimated_prompt_tokens": item.telemetry.estimated_prompt_tokens,
+                    "usage_incomplete": item.telemetry.usage_incomplete,
+                    "search_attempts": item.telemetry.search_attempts,
                     "search_calls": item.telemetry.search_calls,
                     "duration_s": item.telemetry.duration_s,
                     "errors": _csv_safe(" | ".join(item.errors)),
@@ -100,28 +114,38 @@ def _esc(value: object) -> str:
 
 
 def _render_domain_card(item: CompanyIntelligence) -> str:
-    contacts_html = "".join(
-        f"<li><code>{_esc(c.email)}</code> ({_esc(c.label)}) — "
-        f"<a href='{_esc(_safe_http_url(c.source_url))}'>source</a></li>"
-        for c in item.contact_points
-    ) or "<li><em>None verified</em></li>"
-
-    leaders_html = "".join(
-        f"<li><strong>{_esc(m.name)}</strong> — {_esc(m.role)} "
-        + (
-            f"(<a href='{_esc(_safe_http_url(m.linkedin_url))}'>LinkedIn</a>, via {_esc(m.discovery_method)})"
-            if m.linkedin_url
-            else f"(no LinkedIn URL, via {_esc(m.discovery_method)})"
+    contacts_html = (
+        "".join(
+            f"<li><code>{_esc(c.email)}</code> ({_esc(c.label)}) — "
+            f"<a href='{_esc(_safe_http_url(c.source_url))}'>source</a></li>"
+            for c in item.contact_points
         )
-        + "</li>"
-        for m in item.leadership
-    ) or "<li><em>None verified</em></li>"
+        or "<li><em>None verified</em></li>"
+    )
 
-    prov_rows = "".join(
-        f"<tr><td>{_esc(p.field_name)}</td><td>{'Verified' if p.verified else 'Unverified'} "
-        f"({_esc(p.verification_method)})</td><td>{_esc(p.supporting_excerpt[:180])}</td></tr>"
-        for p in item.provenance
-    ) or "<tr><td colspan='3'><em>No provenance records</em></td></tr>"
+    leaders_html = (
+        "".join(
+            f"<li><strong>{_esc(m.name)}</strong> — {_esc(m.role)} "
+            + (
+                f"(<a href='{_esc(_safe_http_url(m.linkedin_url))}'>LinkedIn</a>, via {_esc(m.discovery_method)})"
+                if m.linkedin_url
+                else f"(no LinkedIn URL, via {_esc(m.discovery_method)})"
+            )
+            + ("" if m.verified else " [unverified]")
+            + "</li>"
+            for m in item.leadership
+        )
+        or "<li><em>None verified</em></li>"
+    )
+
+    prov_rows = (
+        "".join(
+            f"<tr><td>{_esc(p.field_name)}</td><td>{'Verified' if p.verified else 'Unverified'} "
+            f"({_esc(p.verification_method)})</td><td>{_esc(p.supporting_excerpt[:180])}</td></tr>"
+            for p in item.provenance
+        )
+        or "<tr><td colspan='3'><em>No provenance records</em></td></tr>"
+    )
 
     t = item.telemetry
     cost_str = f"${t.estimated_cost_usd:.6f}" if t.estimated_cost_usd is not None else "N/A"
@@ -140,8 +164,8 @@ def _render_domain_card(item: CompanyIntelligence) -> str:
         </div>
         <span class="badge {badge_class}">{_esc(item.status.upper())} | Score: {item.confidence_score:.2f}</span>
       </div>
-      <p><strong>Overview:</strong> {_esc(item.company_overview or 'Not available')}</p>
-      <p><strong>Target ICP:</strong> {_esc(item.target_audience_icp or 'Not available')}</p>
+      <p><strong>Overview:</strong> {_esc(item.company_overview or "Not available")}</p>
+      <p><strong>Target ICP:</strong> {_esc(item.target_audience_icp or "Not available")}</p>
       <div class="grid-2">
         <div><h3>Contacts</h3><ul>{contacts_html}</ul></div>
         <div><h3>Leadership</h3><ul>{leaders_html}</ul></div>
@@ -150,10 +174,13 @@ def _render_domain_card(item: CompanyIntelligence) -> str:
         <span>Completeness: <strong>{item.confidence_breakdown.completeness_score:.2f}</strong></span>
         <span>Reliability: <strong>{item.confidence_breakdown.reliability_score:.2f}</strong></span>
         <span>Pages: <strong>{t.pages_succeeded}/{t.pages_attempted}</strong> (dedup: {t.pages_deduplicated})</span>
-        <span>DOM Token Savings: <strong>{t.token_savings_pct:.1f}%</strong></span>
+        <span>DOM reduction (est.): <strong>{t.token_savings_pct:.1f}%</strong></span>
         <span>LLM Tokens: <strong>{_esc(tok_str)}</strong></span>
         <span>Est. Cost: <strong>{_esc(cost_str)}</strong></span>
         <span>Search Calls: <strong>{t.search_calls}</strong></span>
+        <span>LLM attempts / failures / cache hits: <strong>{t.llm_attempts} / {t.llm_failures} / {t.llm_cache_hits}</strong></span>
+        <span>Prompt tokens (est.): <strong>{t.estimated_prompt_tokens}</strong></span>
+        <span>Usage: <strong>{"Incomplete" if t.usage_incomplete else "Replay" if t.llm_cache_hits else "Reported" if t.llm_calls else "N/A"}</strong></span>
         <span>Latency: <strong>{t.duration_s:.2f}s</strong></span>
       </div>
       <details>
@@ -211,8 +238,8 @@ def export_html_report(report: RunReport, path: Path) -> Path:
   <p>Generated: {_esc(meta.generated_at)} | Replay mode: <code>{_esc(meta.replay_mode)}</code></p>
   <div class="kpis">
     <div class="kpi"><div class="label">Domains</div><div class="val">{meta.total_domains} ({meta.succeeded} ok / {meta.partial} partial / {meta.failed} fail)</div></div>
-    <div class="kpi"><div class="label">Avg Token Savings</div><div class="val">{meta.avg_token_savings_pct:.1f}%</div></div>
-    <div class="kpi"><div class="label">LLM / Search Calls</div><div class="val">{meta.total_llm_calls} / {meta.total_search_calls}</div></div>
+    <div class="kpi"><div class="label">Avg DOM reduction (est.)</div><div class="val">{meta.avg_token_savings_pct:.1f}%</div></div>
+    <div class="kpi"><div class="label">LLM / Search attempts</div><div class="val">{meta.total_llm_attempts} / {meta.total_search_attempts}</div></div>
     <div class="kpi"><div class="label">Total Est. Cost</div><div class="val">{_esc(total_cost)}</div></div>
   </div>
   {cards}

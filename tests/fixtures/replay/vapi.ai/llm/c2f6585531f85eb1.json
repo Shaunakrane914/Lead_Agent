@@ -3,14 +3,7 @@
     "company_name": "Vapi",
     "company_overview": "Vapi is a developer platform for building and deploying voice AI agents over phone and web calls. Voice teams integrate custom models and telephony APIs.",
     "target_audience_icp": "AI developers, voice engineers, and enterprise call-automation teams",
-    "contact_points": [
-      {
-        "email": "support@vapi.ai",
-        "label": "support",
-        "source_url": "https://vapi.ai/contact",
-        "supporting_excerpt": "support@vapi.ai"
-      }
-    ],
+    "contact_points": [],
     "leadership": [
       {
         "name": "Jordan Dearsley",
@@ -18,6 +11,13 @@
         "linkedin_url": null,
         "source_url": "https://vapi.ai/about",
         "supporting_excerpt": "Founded by Jordan Dearsley (CEO)"
+      },
+      {
+        "name": "Nikhil Gupta",
+        "role": "CTO",
+        "source_url": "https://vapi.ai/about",
+        "linkedin_url": null,
+        "supporting_excerpt": "Founded by Jordan Dearsley (CEO) and Nikhil Gupta (CTO)."
       }
     ],
     "provenance": [
@@ -36,16 +36,17 @@
         "supporting_excerpt": "Designed for AI developers, voice engineers, and enterprise call-automation teams.",
         "verified": false,
         "verification_method": "pending"
+      },
+      {
+        "field_name": "leadership",
+        "value_summary": "Jordan Dearsley, Nikhil Gupta",
+        "source_url": "https://vapi.ai/about",
+        "supporting_excerpt": "Founded by Jordan Dearsley (CEO) and Nikhil Gupta (CTO)."
       }
     ]
   },
   "metrics": {
-    "provider": "gemini",
-    "model": "gemini-2.5-flash",
-    "input_tokens": 350,
-    "output_tokens": 140,
-    "estimated_cost_usd": 0.000455,
-    "retries": 0,
-    "from_cache": false
+    "provider": "fixture",
+    "model": "offline-example"
   }
 }

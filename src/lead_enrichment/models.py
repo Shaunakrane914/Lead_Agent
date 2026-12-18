@@ -62,6 +62,13 @@ class DomainTelemetry(BaseModel):
     cleaned_markdown_tokens: int = 0
     token_savings_pct: float = 0.0
     llm_calls: int = 0
+    llm_attempts: int = 0
+    llm_failures: int = 0
+    llm_cache_hits: int = 0
+    llm_fallback_used: bool = False
+    search_attempts: int = 0
+    estimated_prompt_tokens: int = 0
+    usage_incomplete: bool = False
     llm_provider_used: str | None = None
     input_tokens: int | None = None
     output_tokens: int | None = None
@@ -101,6 +108,12 @@ class RunMetadata(BaseModel):
     partial: int
     failed: int
     total_llm_calls: int
+    total_llm_attempts: int = 0
+    total_llm_failures: int = 0
+    total_llm_cache_hits: int = 0
+    total_search_attempts: int = 0
+    usage_incomplete: bool = False
+    wall_time_s: float | None = None
     total_search_calls: int
     total_input_tokens: int | None = None
     total_output_tokens: int | None = None

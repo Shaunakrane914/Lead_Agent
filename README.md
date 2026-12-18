@@ -1,8 +1,8 @@
 # Autonomous Lead Enrichment Engine
 
-A production-oriented B2B company intelligence pipeline built with **LangGraph**, **Playwright**, **Google Gemini** (with **Groq** fallback), **Tavily** (with **DuckDuckGo** fallback), **Pydantic v2**, and a **Streamlit** workspace.
+A B2B company intelligence pipeline built with **LangGraph**, **Playwright**, **Google Gemini** (with **Groq** fallback), **Tavily** (with **DuckDuckGo** fallback), **Pydantic v2**, and a **Streamlit** workspace.
 
-Given one or more company domains, the engine dynamically crawls high-signal pages, strips boilerplate and prompt-injection payloads into token-optimized Markdown, extracts schema-validated company profiles with verbatim provenance, discovers missing executive LinkedIn profiles, scores completeness independently from evidence reliability, and tracks per-domain tokens, estimated API costs, and execution latency.
+Given one or more company domains, the engine dynamically crawls high-signal pages, filters boilerplate and known prompt-injection patterns into token-optimized Markdown, extracts schema-validated company profiles with source citations, discovers missing executive LinkedIn profiles, scores completeness independently from evidence reliability, and tracks per-domain tokens, estimated API costs, and execution latency.
 
 ---
 
@@ -11,7 +11,7 @@ Given one or more company domains, the engine dynamically crawls high-signal pag
 - **Public Demo App (Streamlit Community Cloud):** https://leadagent-yujydddryavhpauukcpfpd.streamlit.app/
   - Defaults to **Public Demo Mode (Offline Replay)** using committed fixtures in `tests/fixtures/replay/` with zero secrets or API keys required.
   - **Live Mode (Restricted)** remains locked unless `APP_LIVE_ACCESS_KEY` and provider credentials are explicitly configured by the owner.
-- **Verification Coverage:** Verified live on the public Streamlit Cloud URL above (`3/3` mandatory replay targets succeeded cleanly), locally via Playwright desktop (`1440x900`) and mobile (`390x844`), `streamlit.testing.v1.AppTest`, and containerized in `Dockerfile` (tested cleanly via GitHub Actions Docker healthcheck smoke job on `ubuntu-latest`).
+- Run the public demo with the three default targets. The current fixtures return three Postman leaders, two Supabase leaders and two Vapi leaders. The screenshots below show an earlier version.
 - **Restricted Live Mode Option (Google Cloud Run):** Deploy the hardened container (`Dockerfile`) on **Google Cloud Run** with Secret Manager credentials and `APP_LIVE_ACCESS_KEY` set so public visitors cannot trigger uncontrolled Playwright crawls or paid LLM/Tavily calls.
 
 ---
@@ -27,25 +27,24 @@ flowchart LR
     D --> E{Homepage OK?}
     E -- Yes --> F[Link Discovery & DOM Cleaner]
     E -- No / Blocked --> S[Tavily / DuckDuckGo Fallback]
-    F --> G[Gemini -> Groq Structured Extractor]
+    F --> G[Gemini / Groq Structured Extractor]
     G --> H{Missing Fields & Budget?}
     H -- Yes --> I[Targeted Next-Page Crawl]
-    I --> G
+    I --> F
     H -- Missing Exec / LinkedIn --> S
     H -- Complete --> V[Proximity & Evidence Verifier]
     S --> V
     V --> O[JSON / CSV / HTML + Session Exports]
 ```
 
-### Key Engineering Capabilities
-- **Conditional LangGraph State Machine:** Inspects missing fields (`company_overview`, `target_audience_icp`, `contact_points`, `leadership`), dynamically prioritizes unvisited high-signal pages (`/company`, `/about`, `/team`, `/pricing`, `/contact`), triggers external search when leadership or executive coverage is incomplete, and emits real-time `PipelineEvent` node transitions.
-- **DOM Optimization & Injection Defense:** Captures `mailto:`, `linkedin.com/in/`, and JSON-LD metadata before stripping `<script>`, `<style>`, `<svg>`, hidden nodes, HTML comments, and nav/footer boilerplate. Neutralizes prompt-injection payloads, deduplicates pages via SHA-256 + 64-bit SimHash, and achieved **99.31% mean estimated DOM token reduction** (`1 - cleaned_markdown_tokens / raw_html_tokens`, where `raw_html_tokens = ceil(len(raw_html)/4)` includes SSR hydration scripts/CSS/SVG payloads) across the three mandatory live targets.
-- **SSRF & Secret Hygiene:** Enforces HTTP/HTTPS schemes, IPv4/IPv6 private/loopback/link-local/CGNAT/mapped-IP checks, DNS pre-resolution checks, Playwright subrequest `route` interception, redirect validation, `server_addr()` DNS-rebinding protection, and credential scrubbing before storing or rendering error messages.
-- **Provider Resilience & Telemetry:** Primary `gemini-3.5-flash-lite` (`google-genai`) with automatic fallback across `gemini-3.7-flash`, `gemini-3.8-flash`, and Groq (`qwen/qwen3.8-27b`), plus Tavily -> DuckDuckGo search fallback. Records actual provider-reported input/output tokens (`N/A` if omitted, never fabricated), estimated LLM USD cost, retries, and wall-clock latency.
-- **Proximity Provenance & Independent Scoring:** Verifies leadership roles in close proximity (same block/window or JSON-LD entity) on the cited source URL, drops hallucinated emails/URLs, and separates **Completeness** (`0.55` weight) from **Evidence Reliability** (`0.45` weight):
-  `confidence_score = 0.55 * completeness_score + 0.45 * reliability_score`.
+### How the pipeline makes decisions
 
----
+1. Playwright renders the homepage. The crawler ranks same-site links, then adds newly discovered subpage links to the queue. A homepage has depth zero. The defaults allow three levels of discovery and six page attempts per domain. The crawler preserves common pagination keys and skips tracking parameters, fragments and visited pages.
+2. The cleaner captures addresses, LinkedIn links and JSON-LD before pruning boilerplate. Removing duplicate text preserves the source of those signals. The prompt reserves space for later pages.
+3. Gemini and Groq receive a JSON Schema generated from the Pydantic model used for local validation. If Groq rejects schema mode, a retry can use JSON mode with the same local checks. All six output keys are required. Unknown scalars can be null. Overviews must have two sentences. The overview and audience each need a citation. Leaders and contacts carry their own supporting excerpts.
+4. The graph evaluates missing fields and verified leaders before spending more of the page or search budget. If a later extraction loses a supported summary or audience, the graph keeps the earlier value and its citation together.
+5. Search requires a profile, name and employer-linked leadership role. A matching first-party reference can resolve an abbreviated profile. A copied model flag cannot independently verify a person. The output distinguishes exact source matches, punctuation-normalized text, ordered fragments and search evidence.
+6. Confidence combines 55% completeness with 45% evidence reliability. Reliability balances citation quality by field, entity verification, source coverage and errors. A successful record needs an accessible homepage, supported overview and audience, plus a score of at least 0.65. A missing email remains an empty list.
 
 ## Application Screenshots
 
@@ -103,21 +102,30 @@ python -m lead_enrichment
 ```
 Run custom domains or file input sequentially/concurrently:
 ```bash
-python -m lead_enrichment postman.com supabase.com vapi.ai --output-dir output --concurrency 1 --save-cache
+python -m lead_enrichment postman.com supabase.com vapi.ai --output-dir .cache/live --concurrency 1 --save-cache
 python -m lead_enrichment --input-file domains.txt --concurrency 3
 ```
 
 ### 3. Offline Replay Modes
 - **Full Offline Replay (zero network & zero API keys):**
   ```bash
-  python -m lead_enrichment postman.com supabase.com vapi.ai --replay-mode full --cache-dir tests/fixtures/replay --output-dir output
+  python -m lead_enrichment postman.com supabase.com vapi.ai --replay-mode full --cache-dir tests/fixtures/replay --output-dir .cache/demo
   ```
 - **HTML-Only Replay (cached HTML snapshots with live LLM/search):**
   ```bash
-  python -m lead_enrichment postman.com supabase.com vapi.ai --replay-mode html --cache-dir .cache
+  python -m lead_enrichment postman.com supabase.com vapi.ai --replay-mode html --cache-dir .cache --output-dir .cache/html-run
   ```
 
 ---
+
+### Budgets and telemetry
+
+Configure `MAX_CRAWL_DEPTH`, `MAX_PAGES_PER_DOMAIN`, `MAX_SEARCH_CALLS`, `MAX_TOKENS_PER_DOMAIN` and `DOMAIN_TIMEOUT_S` in `.env`. A token check runs before each provider attempt. Estimates use one token per four characters when usage is missing. Output length and provider tokenization can take an individual response over the budget.
+
+- `llm_attempts` counts application-level provider attempts. `llm_calls` counts successful extractions. `llm_failures` includes rejected JSON and interruptions. `llm_cache_hits` counts replayed responses separately.
+- `search_calls` counts logical queries. `search_attempts` includes provider fallback requests. A replay can process queries without making any requests.
+- `estimated_prompt_tokens` includes system instructions, page metadata and repeated attempts. It excludes provider-side formatting and schema serialization. `token_savings_pct` compares estimated raw HTML and cleaned Markdown sizes only.
+- Reported token totals include invalid responses with known usage. `usage_incomplete` flags missing usage or model pricing. Cost estimates use the configured rates and exclude search fees. `wall_time_s` measures the batch, while `total_duration_s` sums individual domain times.
 
 ## Docker & Cloud Deployment
 
@@ -131,7 +139,7 @@ docker run -p 8501:8501 lead-enrichment-agent
 # Or run CLI mode inside the same hardened container
 docker run --rm --entrypoint python -v ${PWD}/output:/app/output \
   lead-enrichment-agent -m lead_enrichment postman.com supabase.com vapi.ai \
-  --replay-mode full --cache-dir tests/fixtures/replay --output-dir /app/output
+  --replay-mode full --cache-dir tests/fixtures/replay --output-dir /app/output/demo
 ```
 
 ### Google Cloud Run Reference Deployment
@@ -153,43 +161,55 @@ gcloud run deploy lead-enrichment-engine \
 ```
 **Estimated Cloud Run Cost & Resource Footprint:**
 - **Container Spec:** `1 vCPU`, `2 GiB RAM` (sized for headless Chromium), `--min-instances 0` (scales to zero when idle), `--max-instances 3`.
-- **Operating Cost:** Scale-to-zero Cloud Run tiers stay at/near **\$0/month** under light recruiter demo traffic within GCP monthly free grants (`180k vCPU-sec`, `360k GiB-sec`), while Cloud Billing alerts (\$5 / \$10 thresholds) + `max-instances=3` + `APP_LIVE_ACCESS_KEY` prevent surprise compute or API bills. Live 3-domain LLM inference averaged **\$0.0217** (`$0.0072/domain` using Gemini/Groq reported tokens; Tavily search calls excluded).
+- Billing depends on cloud and provider usage. Set spending alerts and review quotas before exposing live mode.
 
----
+## Evaluation
 
-## Evaluation Methodology & Results
-
-Run the automated test suite and evaluation benchmark:
 ```bash
 ruff check src tests eval app.py
-pytest -v
-python -m eval.benchmark --input output/output.json --ground-truth eval/ground_truth.json
+python -m pytest -q
+python -m eval.benchmark --input output/output.json --domains postman.com supabase.com vapi.ai --require-success
 ```
 
-### Live Mandatory 3-Domain Run (`output/output.json`)
-- **Completion & Resilience:** `input_to_output_completion_rate: 1.0`, `successful_enrichment_rate: 1.0` (`3/3`), `partial_recovery_rate: 0.0`, `failure_rate: 0.0`, `unhandled_exception_rate: 0.0`
-- **Weighted Benchmark Score:** `0.9389` (`postman.com: 1.0000`, `supabase.com: 0.9167`, `vapi.ai: 0.9000`)
-- **Leadership & Provenance:** `avg_leadership_recall: 1.0`, `avg_leadership_precision: 1.0`, `avg_linkedin_validity: 1.0`, `avg_provenance_validity: 1.0`, `avg_contact_validity: 0.6667` (Vapi publishes JS contact forms rather than public `mailto:` links)
-- **Telemetry:** Mean DOM token reduction `99.31%`, total duration `152.26s`, total LLM calls `4`, total search calls `5`, provider fallback used cleanly across `3/3` domains when Gemini free-tier `429`/`503` quotas triggered Groq fallback.
+The CLI writes to `output/` by default. Pass a different `--output-dir` to keep the [live sample](output/output.json) intact. The [evaluation report](output/evaluation.json) was generated from that sample.
 
-> **Important Evaluation Caveat:** `weighted_benchmark_score` is an automated regression heuristic combining overview/ICP keyword recall, known-leader precision/recall, handle/evidence LinkedIn identity checks, email-domain matching, and verified provenance ratio. It is **not** equivalent to independent human factual auditing.
+### Live run on 18 December 2026
 
----
+| Domain | Verified leaders | LinkedIn profiles | Public emails | Confidence | Benchmark |
+|---|---:|---:|---:|---:|---:|
+| Postman | 3 | 3 | 2 | 0.9943 | 85.00% |
+| Supabase | 2 | 2 | 5 | 0.9924 | 88.75% |
+| Vapi | 2 | 2 | 0 | 0.8799 | 70.00% |
 
-## Known Limitations & Security Considerations
+All three domains completed successfully in 86.97 seconds with concurrency 1 and a 175-second domain timeout. The run used six successful Gemini requests, six search requests, 32,361 input and 3,361 output tokens. Estimated LLM cost was $0.00458. Mean estimated DOM reduction was 99.26%.
 
-- **No Public `mailto:` Emails:** Domains relying exclusively on interactive forms or JS widgets (e.g., `vapi.ai`) legitimately return `contact_points: []` rather than guessing unverified addresses.
-- **Aggressive DOM Pruning Trade-offs:** Boilerplate pruning removes `<nav>`, `<header>`, and `<footer>` blocks after extracting `mailto:` links, `linkedin.com/in/` anchors, and JSON-LD schemas. Plain-text details placed exclusively in footers without `mailto:` anchors or inside bare non-semantic `<div>`/`<span>` cards mixed with `<p>`/`<h*>` content can be skipped and are compensated via JSON-LD and Tavily fallback.
-- **Free-Tier LLM Rate Limits:** Parallel multi-domain runs against free-tier Gemini (`20 req/day` on `gemini-3.8-flash`) and Groq TPM caps can trigger `429`/`503` rotation; `--concurrency 1` avoids burst TPM throttling.
-- **No Unauthenticated Cloud Live Crawling:** Live Playwright execution in the web app must remain gated behind `APP_LIVE_ACCESS_KEY` on public hosts to prevent SSRF probing and unbounded API quota consumption.
-- **AI Assistance Disclosure:** Architecture planning, implementation, QA test automation, and frontend scaffolding were developed with AI engineering coding-assistant assistance (`Antigravity`), with every defect, security control, test, and live output audited and verified directly against real execution logs.
+The **81.25% live benchmark** measures overview keyword coverage (25%), audience keyword coverage (20%), leadership precision and recall (20%), verified citation ratio (15%), LinkedIn identity checks (10%) and contact domain validity (10%). It uses all reference terms and requires full reference names. The reference set is incomplete and keyword matching misses paraphrases. A missing email receives zero for contact validity. A citation match shows that a source contains the evidence, without guaranteeing every inference from it.
 
----
+The **89.58% offline benchmark** exercises curated examples in `tests/fixtures/replay/`. The fixtures have simulated model responses and search results, shortened pages and no live usage charges. Evaluate the replay with `python -m eval.benchmark --input .cache/demo/output.json --domains postman.com supabase.com vapi.ai --require-success` after running the offline command above.
 
-## 2–3 Minute Loom Walkthrough Script
+## Limitations
 
-1. **0:00–0:25 — Problem & Architecture:** Show `README.md` Mermaid diagram and explain why B2B lead enrichment fails with naive scrapers (JS-heavy pages, giant HTML token bills, hallucinated LinkedIn profiles, no provenance) and how LangGraph + Playwright + Gemini/Groq + Tavily/DDG solves it cleanly.
-2. **0:25–1:05 — Interactive UI & Offline Demo (`app.py`):** Open the Streamlit UI in **Public Demo Mode**, click **Load Mandatory 3** -> **Run Public Demo (Offline Replay)**, highlight real-time LangGraph node transitions, open **Company Intelligence** -> **Source Provenance Inspector** (show verbatim excerpts + Completeness vs. Reliability breakdown), and switch to **Engineering Analytics** (show DOM token savings, latency, and estimated costs).
-3. **1:05–1:50 — Core Engineering & Resilience:** Briefly show `src/lead_enrichment/graph.py` (conditional targeted discovery), `security.py` / `crawler.py` (DNS/IPv6/subrequest/rebinding SSRF guard + secret redaction), `llm.py` (Gemini -> Groq fallback without blacklisting transient timeouts), and `verifier.py` (name+role proximity corroboration).
-4. **1:50–2:30 — QA, CI & Benchmark:** Show `pytest -v` (`63/63` passing), `eval/benchmark.py` results (`output/output.json`), green GitHub Actions CI (`ruff`, tests, offline replay, Docker healthcheck), and `docs/QA_REPORT.md` documenting real defects discovered and fixed (such as transient timeout blacklisting and Supabase executive-gap search).
-5. **2:30–2:50 — Ownership & Limitations:** Close with known constraints (sites without `mailto:`, free-tier quota limits, keyword-benchmark caveats) and alignment with SoftwareBrio's 50% AI engineering / 50% QA delivery role.
+- Some sites expose only forms. No public email was verified on the four Vapi pages visited.
+- The crawler follows links within depth and page limits. It can miss content behind interactive controls, infinite scrolling or unsupported pagination parameters.
+- Source checks use heuristics. Complex titles, aliases, abbreviations, translated text and stale search snippets can affect verification. Treat confidence as a heuristic score.
+- Provider quotas and model availability vary. Keep live mode gated. Use offline replay for a predictable demonstration.
+- AI coding assistants helped with planning, implementation, tests, review and documentation.
+
+## 2–3 minute Loom walkthrough
+
+Start with the terminal and the project tree visible. Hide `.env` and provider dashboards.
+
+```bash
+python -m lead_enrichment postman.com supabase.com vapi.ai --replay-mode full --cache-dir tests/fixtures/replay --output-dir .cache/demo
+python -m eval.benchmark --input output/output.json --domains postman.com supabase.com vapi.ai --require-success
+```
+
+| Time | Demonstration |
+|---|---|
+| 0:00–0:25 | State the goal and show `cli.py`, `graph.py`, `llm.py` and `verifier.py`. Explain why navigation depends on missing evidence. |
+| 0:25–0:55 | Run the first command in the terminal. Identify it as offline replay. Show the three results and open `.cache/demo/output.json`. |
+| 0:55–1:30 | Show the two-sentence validation and the test where an invented CEO cannot survive an empty search. Explain why verified evidence controls the next step. |
+| 1:30–2:10 | Open the separate live `output/output.json`. Show Jordan Dearsley’s first-party corroboration, Vapi’s empty contacts and the provider counters. |
+| 2:10–2:40 | Run the benchmark command. Explain one missed keyword, show the QA report and describe one regression you prevented. |
+
+The submission email should include the repository, recording and LinkedIn URLs, plus your own explicit answer to the mandatory 50% project coordination question.

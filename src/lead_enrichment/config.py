@@ -107,6 +107,7 @@ class Settings(BaseSettings):
     # Execution Budgets
     max_concurrency: int = Field(default=3, ge=1, le=20)
     max_pages_per_domain: int = Field(default=6, ge=1, le=20)
+    max_crawl_depth: int = Field(default=3, ge=0, le=8)
     max_extract_retries: int = Field(default=2, ge=0, le=5)
     max_search_calls: int = Field(default=4, ge=0, le=15)
     max_tokens_per_domain: int = Field(default=60_000, ge=1_000)

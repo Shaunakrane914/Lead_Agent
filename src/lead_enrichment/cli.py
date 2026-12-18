@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
+import time
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
@@ -58,7 +59,7 @@ def _render_summary_table(console: Console, report: RunReport) -> None:
     table.add_column("Confidence", justify="right")
     table.add_column("Contacts", justify="right")
     table.add_column("Leaders", justify="right")
-    table.add_column("Token Savings", justify="right")
+    table.add_column("DOM reduction", justify="right")
     table.add_column("LLM Tokens", justify="right")
     table.add_column("Est. Cost", justify="right")
 
@@ -97,6 +98,7 @@ async def run_batch(
     on_event: Callable[[PipelineEvent], None] | None = None,
 ) -> RunReport:
     """Execute parallel bounded domain enrichment and write JSON/CSV/HTML deliverables."""
+    started = time.perf_counter()
     normalized_domains = deduplicate_domains(list(domains))
     semaphore = asyncio.Semaphore(settings.max_concurrency)
     console = Console()
@@ -126,7 +128,9 @@ async def run_batch(
 
                 async def _worker(idx: int, dom: str) -> None:
                     async with semaphore:
-                        progress.update(task_ids[dom], description=f"[yellow]{dom}[/yellow] enriching...")
+                        progress.update(
+                            task_ids[dom], description=f"[yellow]{dom}[/yellow] enriching..."
+                        )
                         res = await enrich_domain(
                             dom,
                             settings,
@@ -144,6 +148,7 @@ async def run_batch(
 
                 await asyncio.gather(*(_worker(i, d) for i, d in enumerate(normalized_domains)))
         else:
+
             async def _quiet_worker(idx: int, dom: str) -> None:
                 async with semaphore:
                     results_by_index[idx] = await enrich_domain(
@@ -158,7 +163,11 @@ async def run_batch(
             await asyncio.gather(*(_quiet_worker(i, d) for i, d in enumerate(normalized_domains)))
 
     final_results = [r for r in results_by_index if r is not None]
-    report = build_run_report(final_results, replay_mode=settings.replay_mode.value)
+    report = build_run_report(
+        final_results,
+        replay_mode=settings.replay_mode.value,
+        wall_time_s=round(time.perf_counter() - started, 3),
+    )
 
     export_json(report, output_dir / "output.json")
     export_csv(report, output_dir / "output.csv")
@@ -181,18 +190,26 @@ def build_arg_parser() -> argparse.ArgumentParser:
         nargs="*",
         help="Target company domains (defaults to postman.com, supabase.com, vapi.ai)",
     )
-    parser.add_argument("--input-file", type=Path, default=None, help="Path to .txt or .csv domain list")
+    parser.add_argument(
+        "--input-file", type=Path, default=None, help="Path to .txt or .csv domain list"
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("output"), help="Output directory")
-    parser.add_argument("--concurrency", type=int, default=None, help="Max concurrent domain workers")
+    parser.add_argument(
+        "--concurrency", type=int, default=None, help="Max concurrent domain workers"
+    )
     parser.add_argument(
         "--replay-mode",
         choices=[m.value for m in ReplayMode],
         default=None,
         help="Offline replay mode: off | html | full",
     )
-    parser.add_argument("--save-cache", action="store_true", help="Save HTML, LLM, and search snapshots")
+    parser.add_argument(
+        "--save-cache", action="store_true", help="Save HTML, LLM, and search snapshots"
+    )
     parser.add_argument("--cache-dir", type=Path, default=None, help="Snapshot cache directory")
-    parser.add_argument("--no-search", action="store_true", help="Disable Tavily/DuckDuckGo enrichment")
+    parser.add_argument(
+        "--no-search", action="store_true", help="Disable Tavily/DuckDuckGo enrichment"
+    )
     parser.add_argument("--no-html-report", action="store_true", help="Skip HTML report generation")
     parser.add_argument("--quiet", action="store_true", help="Disable live Rich dashboard")
     return parser
@@ -216,7 +233,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         updates["max_search_calls"] = 0
         updates["enable_search_fallback"] = False
     if updates:
-        settings = settings.model_copy(update=updates)
+        settings = Settings.model_validate({**settings.model_dump(), **updates})
 
     domains = parse_domains_args(args.domains, args.input_file)
     asyncio.run(

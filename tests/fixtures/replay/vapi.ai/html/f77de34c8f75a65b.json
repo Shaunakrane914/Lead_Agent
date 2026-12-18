@@ -2,7 +2,7 @@
   "url": "https://vapi.ai",
   "final_url": "https://vapi.ai",
   "status_code": 200,
-  "html": "<html><head><title>Vapi | Voice AI Agents for Developers</title></head><body><a href=\"/about\">About</a><a href=\"/pricing\">Pricing</a><a href=\"/contact\">Contact</a><main><h1>Vapi</h1><p>Vapi is a developer platform for building, testing, and deploying low-latency voice AI agents over phone and web calls. Voice teams integrate custom models and telephony APIs seamlessly.</p></main></body></html>",
+  "html": "<html><head><title>Vapi | Voice AI Agents for Developers</title></head><body><a href=\"/about\">About</a><a href=\"/pricing\">Pricing</a><main><h1>Vapi</h1><p>Vapi is a developer platform for building, testing, and deploying low-latency voice AI agents over phone and web calls. Voice teams integrate custom models and telephony APIs seamlessly.</p></main></body></html>",
   "error_type": null,
   "error_message": null,
   "from_cache": false,

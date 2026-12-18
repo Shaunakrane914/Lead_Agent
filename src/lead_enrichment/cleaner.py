@@ -14,8 +14,13 @@ ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 EMAIL_RE = re.compile(r"\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b")
 HIDDEN_STYLE_RE = re.compile(r"(display\s*:\s*none|visibility\s*:\s*hidden)", re.IGNORECASE)
 INJECTION_PATTERNS: list[re.Pattern[str]] = [
-    re.compile(r"ignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+instructions[^.\n]*[.\n]?", re.IGNORECASE),
-    re.compile(r"disregard\s+(?:all\s+|any\s+)?(?:previous|prior|above)[^.\n]*[.\n]?", re.IGNORECASE),
+    re.compile(
+        r"ignore\s+(?:all\s+|any\s+)?(?:previous|prior|above)\s+instructions[^.\n]*[.\n]?",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"disregard\s+(?:all\s+|any\s+)?(?:previous|prior|above)[^.\n]*[.\n]?", re.IGNORECASE
+    ),
     re.compile(r"(?:system|developer)\s+prompt\s*:[^\n]*", re.IGNORECASE),
     re.compile(r"\byou\s+are\s+now\b[^\n.]*[.\n]?", re.IGNORECASE),
     re.compile(r"override\s+(?:system\s+)?instructions[^\n.]*[.\n]?", re.IGNORECASE),
@@ -47,8 +52,10 @@ def estimate_tokens(text: str) -> int:
 
 def _normalize_linkedin_url(raw_url: str) -> str | None:
     parsed = urlparse(raw_url.strip())
-    host = parsed.netloc.lower()
-    if "linkedin.com" not in host:
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme not in {"http", "https"} or not (
+        host == "linkedin.com" or host.endswith(".linkedin.com")
+    ):
         return None
     path = parsed.path
     if not ("/in/" in path or "/company/" in path):
@@ -173,6 +180,13 @@ def clean_html(url: str, html: str) -> CleanedPage:
                 seen_li.add(norm_li)
                 linkedin_urls.append(norm_li)
 
+    # Preserve visible text addresses in contact cards and footers before pruning.
+    for text_node in soup.find_all(string=EMAIL_RE):
+        emails.update(
+            addr.lower()
+            for addr in EMAIL_RE.findall(_sanitize_text(str(text_node), injection_flags))
+        )
+
     # 4. Prune navigation/footer boilerplate
     for tag in list(soup.find_all(["nav", "header", "footer", "aside"])):
         tag.decompose()
@@ -180,11 +194,14 @@ def clean_html(url: str, html: str) -> CleanedPage:
     root = soup.find("main") or soup.find("article") or soup.body or soup
     lines: list[str] = []
     seen_lines: set[str] = set()
-    block_tags = ["h1", "h2", "h3", "h4", "p", "li", "blockquote", "td", "th"]
+    semantic = ["h1", "h2", "h3", "h4", "p", "li", "blockquote", "td", "th"]
+    block_tags = [*semantic, "div", "span"]
 
     for elem in root.find_all(block_tags):
+        if elem.name in {"div", "span"} and elem.find(block_tags):
+            continue
         # Avoid double-emitting nested blocks (e.g. p inside li)
-        if elem.find_parent(block_tags) is not None and elem.name not in ("h1", "h2", "h3", "h4"):
+        if elem.find_parent(semantic) is not None and elem.name not in ("h1", "h2", "h3", "h4"):
             continue
         raw_text = elem.get_text(" ", strip=True)
         sanitized = _sanitize_text(raw_text, injection_flags)
@@ -239,32 +256,34 @@ def deduplicate_pages(
     pages: list[CleanedPage],
     threshold_bits: int = 6,
 ) -> tuple[list[CleanedPage], int]:
-    """Drop empty, exact-duplicate, and near-duplicate pages via SHA-256 and SimHash."""
+    """Deduplicate prose while keeping each signal's original source URL."""
     unique: list[CleanedPage] = []
-    seen_hashes: set[str] = set()
+    hashes: set[str] = set()
+    fingerprints: list[int] = []
     dropped = 0
-
     for page in pages:
-        if not page.markdown.strip():
-            dropped += 1
+        long_text = len(page.markdown.split()) >= 8
+        duplicate = page.content_hash in hashes or (
+            long_text
+            and any(_hamming_distance(page.simhash, h) <= threshold_bits for h in fingerprints)
+        )
+        if duplicate or not page.markdown.strip():
+            if page.emails or page.linkedin_urls or page.json_ld_objects:
+                unique.append(
+                    page.model_copy(
+                        update={
+                            "markdown": "",
+                            "cleaned_tokens": 0,
+                            "content_hash": "",
+                            "simhash": 0,
+                        }
+                    )
+                )
+            else:
+                dropped += 1
             continue
-        if page.content_hash in seen_hashes:
-            dropped += 1
-            continue
-
-        word_count = len(page.markdown.split())
-        is_near_dup = False
-        if word_count >= 8:
-            for existing in unique:
-                if len(existing.markdown.split()) >= 8:
-                    if _hamming_distance(page.simhash, existing.simhash) <= threshold_bits:
-                        is_near_dup = True
-                        break
-        if is_near_dup:
-            dropped += 1
-            continue
-
-        seen_hashes.add(page.content_hash)
+        hashes.add(page.content_hash)
+        if long_text:
+            fingerprints.append(page.simhash)
         unique.append(page)
-
     return unique, dropped

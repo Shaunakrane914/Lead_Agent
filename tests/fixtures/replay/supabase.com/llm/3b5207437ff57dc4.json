@@ -1,0 +1,52 @@
+{
+  "draft": {
+    "company_name": "Supabase",
+    "company_overview": "Supabase is an open source Postgres development platform with auth and instant APIs. Teams build scalable backend applications rapidly.",
+    "target_audience_icp": "Application developers, startups, and engineering teams",
+    "contact_points": [],
+    "leadership": [
+      {
+        "name": "Paul Copplestone",
+        "role": "CEO & Co-Founder",
+        "linkedin_url": null,
+        "source_url": "https://supabase.com/company",
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder)"
+      },
+      {
+        "name": "Ant Wilson",
+        "role": "CTO & Co-Founder",
+        "source_url": "https://supabase.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder) and Ant Wilson (CTO & Co-Founder)."
+      }
+    ],
+    "provenance": [
+      {
+        "field_name": "company_overview",
+        "value_summary": "Postgres platform",
+        "source_url": "https://supabase.com",
+        "supporting_excerpt": "Supabase is an open source Postgres development platform with authentication, instant APIs, and realtime subscriptions.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "target_audience_icp",
+        "value_summary": "App developers",
+        "source_url": "https://supabase.com/pricing",
+        "supporting_excerpt": "Built for application developers, startups, and engineering teams building Postgres apps.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "leadership",
+        "value_summary": "Paul Copplestone, Ant Wilson",
+        "source_url": "https://supabase.com/company",
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder) and Ant Wilson (CTO & Co-Founder)."
+      }
+    ]
+  },
+  "metrics": {
+    "provider": "fixture",
+    "model": "offline-example"
+  }
+}

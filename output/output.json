@@ -1,18 +1,24 @@
 {
   "run_metadata": {
-    "generated_at": "2026-12-16T13:09:14.202440+00:00",
+    "generated_at": "2026-12-18T05:27:41.555654+00:00",
     "replay_mode": "off",
     "total_domains": 3,
     "succeeded": 3,
     "partial": 0,
     "failed": 0,
-    "total_llm_calls": 4,
-    "total_search_calls": 5,
-    "total_input_tokens": 18284,
-    "total_output_tokens": 1777,
-    "total_estimated_cost_usd": 0.0217352,
-    "avg_token_savings_pct": 99.31,
-    "total_duration_s": 152.259
+    "total_llm_calls": 6,
+    "total_llm_attempts": 6,
+    "total_llm_failures": 0,
+    "total_llm_cache_hits": 0,
+    "total_search_attempts": 6,
+    "usage_incomplete": false,
+    "wall_time_s": 86.97,
+    "total_search_calls": 6,
+    "total_input_tokens": 32361,
+    "total_output_tokens": 3361,
+    "total_estimated_cost_usd": 0.0045805,
+    "avg_token_savings_pct": 99.26,
+    "total_duration_s": 86.706
   },
   "results": [
     {
@@ -20,14 +26,14 @@
       "normalized_url": "https://postman.com",
       "status": "success",
       "company_name": "Postman",
-      "company_overview": "Postman is a collaboration platform for API development that simplifies building, testing, and managing APIs. It provides tools for API engineering, including AI-driven features, automation, and governance for developers and enterprises.",
-      "target_audience_icp": "API developers, engineering teams, and enterprises building, managing, and distributing APIs at scale.",
+      "company_overview": "Postman is a collaboration platform for API development that simplifies each step of building an API. Its features streamline collaboration so teams can create better APIs faster.",
+      "target_audience_icp": "Developers and companies building, managing, and distributing APIs at scale.",
       "contact_points": [
         {
           "email": "info@postman.com",
           "label": "general",
           "source_url": "https://www.postman.com/company/contact-us/",
-          "supporting_excerpt": "Email info@postman.com",
+          "supporting_excerpt": "info@postman.com",
           "verified": true
         },
         {
@@ -44,7 +50,7 @@
           "role": "Founder",
           "linkedin_url": "https://www.linkedin.com/in/abhinavasthana/",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}",
+          "supporting_excerpt": "founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
           "discovery_method": "tavily",
           "verified": true
         },
@@ -53,24 +59,24 @@
           "role": "Founder",
           "linkedin_url": "https://www.linkedin.com/in/ankit-sobti/",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
+          "supporting_excerpt": "founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
           "discovery_method": "tavily",
           "verified": true
         },
         {
           "name": "Abhijit Kane",
           "role": "Founder",
-          "linkedin_url": null,
+          "linkedin_url": "https://www.linkedin.com/in/abhijitkane/",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}",
-          "discovery_method": "website",
+          "supporting_excerpt": "founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
+          "discovery_method": "tavily",
           "verified": true
         }
       ],
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Postman is a collaboration platform for API development.",
+          "value_summary": "Postman provides a collaboration platform for API development that simplifies building APIs.",
           "source_url": "https://www.postman.com/",
           "supporting_excerpt": "Postman is a collaboration platform for API development. Postman's features simplify each step of building an API and streamline collaboration so you can create better APIs—faster.",
           "verified": true,
@@ -78,50 +84,74 @@
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "API developers, engineering teams, and enterprises.",
+          "value_summary": "Organizations and developers building, managing, and distributing APIs at scale.",
           "source_url": "https://www.postman.com/pricing/",
-          "supporting_excerpt": "Clear plans for individuals, teams, and enterprises... For organizations building, managing, and distributing APIs at scale",
+          "supporting_excerpt": "For organizations building, managing, and distributing APIs at scale",
           "verified": true,
-          "verification_method": "token_overlap"
+          "verification_method": "exact_substring"
         },
         {
           "field_name": "contact_points",
-          "value_summary": "info@postman.com, info-jp@postman.com",
+          "value_summary": "General contact email address info@postman.com",
           "source_url": "https://www.postman.com/company/contact-us/",
-          "supporting_excerpt": "Email info@postman.com... info-jp@postman.com",
-          "verified": true,
-          "verification_method": "token_overlap"
-        },
-        {
-          "field_name": "leadership",
-          "value_summary": "Abhinav Asthana, Ankit Sobti, Abhijit Kane (Founders)",
-          "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
+          "supporting_excerpt": "Email info@postman.com",
           "verified": true,
           "verification_method": "exact_substring"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Abhinav Asthana (Founder)",
+          "value_summary": "Founders of Postman including Abhinav Asthana, Ankit Sobti, and Abhijit Kane.",
           "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "\"founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}",
+          "supporting_excerpt": "founder\": [{\"@type\": \"Person\", \"name\": \"Abhinav Asthana\"}, {\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}, {\"@type\": \"Person\", \"name\": \"Abhijit Kane\"}]",
+          "verified": true,
+          "verification_method": "exact_substring"
+        },
+        {
+          "field_name": "leadership",
+          "value_summary": "Abhinav Asthana (LinkedIn)",
+          "source_url": "https://www.linkedin.com/in/abhinavasthana",
+          "supporting_excerpt": "Abhinav Asthana - CEO and Founder at Postman\n- Founder and CEO at Postman (Oct 2014 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Ankit Sobti (Founder)",
-          "source_url": "https://www.postman.com/",
-          "supporting_excerpt": "{\"@type\": \"Person\", \"name\": \"Ankit Sobti\"}",
+          "value_summary": "Ankit Sobti (LinkedIn)",
+          "source_url": "https://www.linkedin.com/in/ankit-sobti",
+          "supporting_excerpt": "Ankit Sobti - Co-Founder, Postman\n- Founder and CTO at Postman (Jan 2014 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
+        },
+        {
+          "field_name": "leadership",
+          "value_summary": "Abhijit Kane (LinkedIn)",
+          "source_url": "https://www.linkedin.com/in/abhijitkane",
+          "supporting_excerpt": "# Abhijit Kane\n- Co Founder at Postman (API Tools) (Sep 2014 to present)",
+          "verified": true,
+          "verification_method": "search_corroborated"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "info@postman.com",
+          "source_url": "https://www.postman.com/company/contact-us/",
+          "supporting_excerpt": "info@postman.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "info-jp@postman.com",
+          "source_url": "https://www.postman.com/company/contact-us/",
+          "supporting_excerpt": "info-jp@postman.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
         }
       ],
-      "confidence_score": 0.9817,
+      "confidence_score": 0.9943,
       "confidence_breakdown": {
-        "completeness_score": 0.9667,
-        "reliability_score": 1.0,
-        "final_score": 0.9817
+        "completeness_score": 1.0,
+        "reliability_score": 0.9873,
+        "final_score": 0.9943
       },
       "discovered_urls": [
         "https://www.postman.com/",
@@ -129,20 +159,27 @@
         "https://www.postman.com/pricing/"
       ],
       "telemetry": {
-        "duration_s": 30.841,
+        "duration_s": 25.735,
         "pages_attempted": 3,
         "pages_succeeded": 3,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 486355,
-        "cleaned_markdown_tokens": 5241,
-        "token_savings_pct": 98.92,
+        "raw_html_tokens": 486023,
+        "cleaned_markdown_tokens": 5524,
+        "token_savings_pct": 98.86,
         "llm_calls": 1,
-        "llm_provider_used": "groq",
-        "input_tokens": 6733,
-        "output_tokens": 843,
-        "estimated_cost_usd": 0.0087584,
+        "llm_attempts": 1,
+        "llm_failures": 0,
+        "llm_cache_hits": 0,
+        "llm_fallback_used": false,
+        "search_attempts": 3,
+        "estimated_prompt_tokens": 7472,
+        "usage_incomplete": false,
+        "llm_provider_used": "gemini",
+        "input_tokens": 7235,
+        "output_tokens": 982,
+        "estimated_cost_usd": 0.0011163,
         "search_calls": 3,
-        "retries": 3,
+        "retries": 0,
         "budget_exhausted": false,
         "warnings": []
       },
@@ -153,8 +190,8 @@
       "normalized_url": "https://supabase.com",
       "status": "success",
       "company_name": "Supabase",
-      "company_overview": "Supabase is an open-source Postgres development platform that provides production-grade applications with features like Authentication, instant APIs, Realtime, Functions, Storage, and Vector embeddings. It allows developers to build and scale applications using a full Postgres database with integrated tools.",
-      "target_audience_icp": "Developers and engineering teams building production-grade applications, including those working with React, Next.js, Flutter, and AI/ML models.",
+      "company_overview": "Supabase is the Postgres development platform that provides a full Postgres database, Authentication, instant APIs, Realtime, Functions, Storage, and Vector embeddings. It enables developers to build production-grade applications with open-source tools and infrastructure.",
+      "target_audience_icp": "Backend developers and platform engineering teams building applications with Postgres",
       "contact_points": [
         {
           "email": "abuse@supabase.com",
@@ -179,7 +216,7 @@
         },
         {
           "email": "privacy@supabase.com",
-          "label": "press",
+          "label": "security",
           "source_url": "https://supabase.com/contact-us",
           "supporting_excerpt": "privacy@supabase.com",
           "verified": true
@@ -198,7 +235,7 @@
           "role": "CEO & Co-Founder",
           "linkedin_url": "https://www.linkedin.com/in/paulcopplestone/",
           "source_url": "https://www.linkedin.com/in/paulcopplestone",
-          "supporting_excerpt": "# Paul Copplestone\nHeadline: CEO @ supabase.com. Go to supabase.com/careers for employment/recruiting.\nCurrent role: CEO & Co-Founder\nSeniority: C-Level, General Management\nLocation: United States\nExperience: 10 years 5 months\nLinkedIn:  · 37,582 followers\nDescription: Web:  Twitter:\n## Experience\n- CEO & Co-Founder at Supabase (Jan 2020 to present)\n- CTO & Co-Founder at Nimbus For Work (Mar 2018 to Dec 2019)\n- CTO & Co-Founder at ServisHero (Feb 2015 to Feb 2017) [...] \n## Recent Activity\n- Reposted: Garry Tan , President & CEO of Y Combinator , is coming to Supabase Select 2026 for a fireside chat with Paul Copplestone . 🎉 We'd love to...\n- Reposted: One year at Supabase - still the best career decision I've ever made ✨ I get to work with so many smart and incredible people every day in...\n- Shared: Supabase is now available on Perplexity Computer 🤖. From a Perplexity chat you can query your production data, look up users, and do... [...] \n- Shared: Announcing Supabase Select, hosted at YC on 2nd October. Last year's speakers included Patrick Collison (CEO, Stripe), Dylan Field (CEO,...\n- Reposted: Supabase (YC S20) is one of the fastest-growing developer platforms in the world, with more than 10 million developers using it. As AI...\n- Shared: Today we shipped a one-click Grafana x Supabase integration available on every plan, including the free plan Supabase teamed up with...\n- Replied To A Comment:  this does the heavy lifting",
+          "supporting_excerpt": "# Paul Copplestone\n- CEO & Co-Founder at Supabase (Jan 2020 to present)",
           "discovery_method": "tavily",
           "verified": true
         },
@@ -207,7 +244,7 @@
           "role": "Co-Founder & CTO",
           "linkedin_url": "https://www.linkedin.com/in/ant-wilson-46179937/",
           "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
-          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School [...] \n\n## Recent Activity\n- Shared: What’s one spicy 🌶️ question we should ask Garry Tan at Supabase Select? Garry Tan , President & CEO of Y Combinator , is coming to...\n- Shared: This is the most insanely stacked eng team and they're looking to grow I'll keep it short: plans changed and my little sub-team (Multigres...\n- Reposted: Yesterday evening in the Hen's Teeth , Kevin & Ant , Teemu , Pedro and Isabella brought together the Supabase & Anthropic Claude...",
+          "supporting_excerpt": "# Ant Wilson\n- Co-Founder & CTO at Supabase (Jan 2020 to present)",
           "discovery_method": "tavily",
           "verified": true
         }
@@ -215,7 +252,7 @@
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Supabase is an open-source Postgres development platform providing production-grade application features.",
+          "value_summary": "Supabase is a Postgres development platform providing database, auth, APIs, realtime, functions, storage, and vector features.",
           "source_url": "https://supabase.com/",
           "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings. Start for free.",
           "verified": true,
@@ -223,34 +260,74 @@
         },
         {
           "field_name": "target_audience_icp",
-          "value_summary": "Developers and engineering teams building production-grade applications.",
-          "source_url": "https://supabase.com/",
-          "supporting_excerpt": "Build production-grade applications with a Postgres database, Authentication, instant APIs, Realtime, Functions, Storage and Vector embeddings.",
+          "value_summary": "Developers and engineering teams building applications requiring Postgres.",
+          "source_url": "https://supabase.com/careers",
+          "supporting_excerpt": "Supabase is the Postgres development platform, built by developers for developers.",
           "verified": true,
           "verification_method": "exact_substring"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Paul Copplestone (CEO & Co-Founder)",
+          "value_summary": "Paul Copplestone (LinkedIn)",
           "source_url": "https://www.linkedin.com/in/paulcopplestone",
-          "supporting_excerpt": "# Paul Copplestone\nHeadline: CEO @ supabase.com. Go to supabase.com/careers for employment/recruiting.\nCurrent role: CEO & Co-Founder\nSeniority: C-Level, General Management\nLocation: United States\nExperience: 10 years 5 months\nLinkedIn:  · 37,582 followers\nDescription: Web:  Twitter:\n## Experience\n- CEO & Co-Founder at Supabase (Jan 2020 to present)\n- CTO & Co-Founder at Nimbus For Work (Mar 2018 to Dec 2019)\n- CTO & Co-Founder at ServisHero (Feb 2015 to Feb 2017) [...] \n## Recent Activity\n- Reposted: Garry Tan , President & CEO of Y Combinator , is coming to Supabase Select 2026 for a fireside chat with Paul Copplestone . 🎉 We'd love to...\n- Reposted: One year at Supabase - still the best career decision I've ever made ✨ I get to work with so many smart and incredible people every day in...\n- Shared: Supabase is now available on Perplexity Computer 🤖. From a Perplexity chat you can query your production data, look up users, and do... [...] \n- Shared: Announcing Supabase Select, hosted at YC on 2nd October. Last year's speakers included Patrick Collison (CEO, Stripe), Dylan Field (CEO,...\n- Reposted: Supabase (YC S20) is one of the fastest-growing developer platforms in the world, with more than 10 million developers using it. As AI...\n- Shared: Today we shipped a one-click Grafana x Supabase integration available on every plan, including the free plan Supabase teamed up with...\n- Replied To A Comment:  this does the heavy lifting",
+          "supporting_excerpt": "# Paul Copplestone\n- CEO & Co-Founder at Supabase (Jan 2020 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Ant Wilson (Co-Founder & CTO)",
+          "value_summary": "Ant Wilson (LinkedIn)",
           "source_url": "https://www.linkedin.com/in/ant-wilson-46179937",
-          "supporting_excerpt": "# Ant Wilson\nHeadline: Co-Founder & CTO at Supabase | YC S20\nCurrent role: Co-Founder & CTO\nSeniority: Founder, Engineering and Technical\nLocation: Liverpool, England, United Kingdom\nExperience: 6 years 8 months\nLinkedIn:  · 7,896 followers [...] \n## Experience\n- Co-Founder & CTO at Supabase (Jan 2020 to present)\n## Education\n- Y Combinator, S20 Founder\n- Tsinghua University, Chinese Language\n- Imperial College London, Master's Degree Computing (Software Engineering)\n- University of Leeds, BSc Computer Science\n- Maricourt Catholic High School [...] \n\n## Recent Activity\n- Shared: What’s one spicy 🌶️ question we should ask Garry Tan at Supabase Select? Garry Tan , President & CEO of Y Combinator , is coming to...\n- Shared: This is the most insanely stacked eng team and they're looking to grow I'll keep it short: plans changed and my little sub-team (Multigres...\n- Reposted: Yesterday evening in the Hen's Teeth , Kevin & Ant , Teemu , Pedro and Isabella brought together the Supabase & Anthropic Claude...",
+          "supporting_excerpt": "# Ant Wilson\n- Co-Founder & CTO at Supabase (Jan 2020 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "abuse@supabase.com",
+          "source_url": "https://supabase.com/contact-us",
+          "supporting_excerpt": "abuse@supabase.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "help-events@supabase.com",
+          "source_url": "https://supabase.com/contact-us",
+          "supporting_excerpt": "help-events@supabase.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "legal@supabase.com",
+          "source_url": "https://supabase.com/contact-us",
+          "supporting_excerpt": "legal@supabase.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "privacy@supabase.com",
+          "source_url": "https://supabase.com/contact-us",
+          "supporting_excerpt": "privacy@supabase.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
+        },
+        {
+          "field_name": "contact_points",
+          "value_summary": "security@supabase.com",
+          "source_url": "https://supabase.com/contact-us",
+          "supporting_excerpt": "security@supabase.com",
+          "verified": true,
+          "verification_method": "verified_email_match"
         }
       ],
-      "confidence_score": 0.9539,
+      "confidence_score": 0.9924,
       "confidence_breakdown": {
         "completeness_score": 1.0,
-        "reliability_score": 0.8975,
-        "final_score": 0.9539
+        "reliability_score": 0.9831,
+        "final_score": 0.9924
       },
       "discovered_urls": [
         "https://supabase.com/",
@@ -261,52 +338,56 @@
         "https://supabase.com/careers"
       ],
       "telemetry": {
-        "duration_s": 96.169,
+        "duration_s": 34.949,
         "pages_attempted": 6,
         "pages_succeeded": 6,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 705927,
-        "cleaned_markdown_tokens": 5941,
-        "token_savings_pct": 99.16,
-        "llm_calls": 1,
-        "llm_provider_used": "groq",
-        "input_tokens": 5665,
-        "output_tokens": 315,
-        "estimated_cost_usd": 0.005792,
+        "raw_html_tokens": 700831,
+        "cleaned_markdown_tokens": 6366,
+        "token_savings_pct": 99.09,
+        "llm_calls": 3,
+        "llm_attempts": 3,
+        "llm_failures": 0,
+        "llm_cache_hits": 0,
+        "llm_fallback_used": false,
+        "search_attempts": 1,
+        "estimated_prompt_tokens": 17786,
+        "usage_incomplete": false,
+        "llm_provider_used": "gemini",
+        "input_tokens": 18207,
+        "output_tokens": 1806,
+        "estimated_cost_usd": 0.0025431,
         "search_calls": 1,
-        "retries": 2,
+        "retries": 0,
         "budget_exhausted": false,
         "warnings": []
       },
-      "errors": [
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | groq: TimeoutError",
-        "LLM extraction failed: All LLM providers failed: gemini:gemini-3.7-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | gemini:gemini-3.8-flash: 429 RESOURCE_EXHAUSTED (provider quota/rate limit reached) | groq: Error code: 413 - (provider error..."
-      ]
+      "errors": []
     },
     {
       "domain": "vapi.ai",
       "normalized_url": "https://vapi.ai",
       "status": "success",
       "company_name": "Vapi",
-      "company_overview": "Vapi is a unified platform that allows developers and enterprises to build, deploy, and improve voice AI agents. It provides API-native infrastructure for real-time voice interactions, featuring orchestration, monitoring, and enterprise-grade security capabilities.",
-      "target_audience_icp": "Developers, platform engineering teams, and enterprise organizations (including Fortune 100 companies) looking to build and scale voice AI agents for customer support, sales, or other use cases.",
+      "company_overview": "Vapi provides a developer-focused voice AI platform that enables businesses to build, deploy, and scale voice agents. The company handles the underlying infrastructure, real-time monitoring, and orchestration to help organizations go from prompt to production fast.",
+      "target_audience_icp": "Developers and scaling teams building voice AI agents",
       "contact_points": [],
       "leadership": [
         {
           "name": "Nikhil Gupta",
-          "role": "Founder, CTO at Vapi",
+          "role": "Founder, CTO",
           "linkedin_url": "https://www.linkedin.com/in/nikhilro/",
           "source_url": "https://www.linkedin.com/in/nikhilro",
-          "supporting_excerpt": "# Nikhil Gupta\n## Experience\n- Founder, CTO at Vapi (YC W21) (Jan 2023 to present)\n- Founder at Superpowered (Jan 2021 to Jan 2023)\n- Software Engineer at Hatch (Jan 2020 to Jan 2020)\n- Undergraduate Researcher at University of Waterloo (Jan 2020 to Jan 2020)\n- Software Engineer at Rakuten (Jan 2019 to Jan 2019)\n- Software Engineer at SigOpt (Jan 2019 to Jan 2019)\n## Education\n- Y Combinator\n- University of Waterloo, Software Engineering • Dropped Out",
+          "supporting_excerpt": "# Nikhil Gupta\n- Founder, CTO at Vapi (YC W21) (Jan 2023 to present)",
           "discovery_method": "tavily",
           "verified": true
         },
         {
-          "name": "Jordan D",
+          "name": "Jordan Dearsley",
           "role": "Founder, CEO",
           "linkedin_url": "https://www.linkedin.com/in/jordandearsley/",
           "source_url": "https://www.linkedin.com/in/jordandearsley",
-          "supporting_excerpt": "# Jordan D\nHeadline: Co-Founder @ Superpowered (YC W21)\nCurrent role: Founder, CEO\nSeniority: Founder, General Management\nLocation: San Francisco, California, United States\nExperience: 6 years 7 months\nLinkedIn:  · 33,396 followers\nDescription: I’m Jordan and I’m one of the cofounders of Vapi ⚡️ [...] \n\n## Experience\n- Founder, CEO at Vapi (Aug 2023 to present)\n- Founder, CEO at Superpowered (YC W21) (Dec 2020 to Dec 2023)\n- Software Engineer Intern at Wealthsimple (Sep 2019 to Dec 2019)\n- Software Engineer Intern at Asana (Jan 2019 to Apr 2019)\n- Software Engineer Intern at Shopify (Aug 2018 to Dec 2018)\n## Education\n- Y Combinator, W21 Batch\n- University of Waterloo, Software Engineering, Computer Software Engineering [...] \n## Recent Activity\n- . Shared: Huge quarter for Vapi , and we're just getting started 🚀 Just wrapped a massive Q2 at Vapi , with our top rep alone having closed $5.6M...\n- . Reposted: I’m thrilled to share that I’ve joined Vapi as Chief Financial Officer. After stepping back to focus on my family and reflect on what I...\n- . Shared: Nikhil and I used to make every decision together. In retrospect, I believe that was holding the company back. As you grow, not every...",
+          "supporting_excerpt": "# Jordan D\n- Founder, CEO at Vapi (Aug 2023 to present)",
           "discovery_method": "tavily",
           "verified": true
         }
@@ -314,42 +395,50 @@
       "provenance": [
         {
           "field_name": "company_overview",
-          "value_summary": "Vapi is a platform for building and deploying voice AI agents with enterprise features.",
+          "value_summary": "Vapi provides a developer-focused voice AI platform that enables businesses to build, deploy, and scale voice agents. The company handles the underlying infrastructure, real-time monitoring, and orchestration to help organizations go from prompt to production fast.",
           "source_url": "https://vapi.ai/",
-          "supporting_excerpt": "One platform for all your voice agents. Orchestration, real-time monitoring, and enterprise-grade configurability built for scale.",
+          "supporting_excerpt": "Voice agents for builders. Your agents, your rules. Build, deploy, and improve voice agents as fast as you ship.",
+          "verified": true,
+          "verification_method": "ordered_words"
+        },
+        {
+          "field_name": "target_audience_icp",
+          "value_summary": "Developers and scaling teams building voice AI agents",
+          "source_url": "https://vapi.ai/pricing",
+          "supporting_excerpt": "For builders & early teams",
           "verified": true,
           "verification_method": "exact_substring"
         },
         {
-          "field_name": "target_audience_icp",
-          "value_summary": "Developers and enterprise teams.",
-          "source_url": "https://vapi.ai/",
-          "supporting_excerpt": "Voice agents for builders... Built for Enterprises... Everything a Fortune 100 needs to deploy at scale",
-          "verified": true,
-          "verification_method": "token_overlap"
-        },
-        {
           "field_name": "leadership",
-          "value_summary": "Nikhil Gupta (Founder, CTO at Vapi)",
+          "value_summary": "Nikhil Gupta (LinkedIn)",
           "source_url": "https://www.linkedin.com/in/nikhilro",
-          "supporting_excerpt": "# Nikhil Gupta\n## Experience\n- Founder, CTO at Vapi (YC W21) (Jan 2023 to present)\n- Founder at Superpowered (Jan 2021 to Jan 2023)\n- Software Engineer at Hatch (Jan 2020 to Jan 2020)\n- Undergraduate Researcher at University of Waterloo (Jan 2020 to Jan 2020)\n- Software Engineer at Rakuten (Jan 2019 to Jan 2019)\n- Software Engineer at SigOpt (Jan 2019 to Jan 2019)\n## Education\n- Y Combinator\n- University of Waterloo, Software Engineering • Dropped Out",
+          "supporting_excerpt": "# Nikhil Gupta\n- Founder, CTO at Vapi (YC W21) (Jan 2023 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
         },
         {
           "field_name": "leadership",
-          "value_summary": "Jordan D (Founder, CEO)",
+          "value_summary": "Jordan Dearsley",
+          "source_url": "https://vapi.ai/vapicon",
+          "supporting_excerpt": "- Jordan Dearsley, Founder & CEO @ Vapi [...]",
+          "verified": true,
+          "verification_method": "company_name_match"
+        },
+        {
+          "field_name": "leadership",
+          "value_summary": "Jordan Dearsley (LinkedIn)",
           "source_url": "https://www.linkedin.com/in/jordandearsley",
-          "supporting_excerpt": "# Jordan D\nHeadline: Co-Founder @ Superpowered (YC W21)\nCurrent role: Founder, CEO\nSeniority: Founder, General Management\nLocation: San Francisco, California, United States\nExperience: 6 years 7 months\nLinkedIn:  · 33,396 followers\nDescription: I’m Jordan and I’m one of the cofounders of Vapi ⚡️ [...] \n\n## Experience\n- Founder, CEO at Vapi (Aug 2023 to present)\n- Founder, CEO at Superpowered (YC W21) (Dec 2020 to Dec 2023)\n- Software Engineer Intern at Wealthsimple (Sep 2019 to Dec 2019)\n- Software Engineer Intern at Asana (Jan 2019 to Apr 2019)\n- Software Engineer Intern at Shopify (Aug 2018 to Dec 2018)\n## Education\n- Y Combinator, W21 Batch\n- University of Waterloo, Software Engineering, Computer Software Engineering [...] \n## Recent Activity\n- . Shared: Huge quarter for Vapi , and we're just getting started 🚀 Just wrapped a massive Q2 at Vapi , with our top rep alone having closed $5.6M...\n- . Reposted: I’m thrilled to share that I’ve joined Vapi as Chief Financial Officer. After stepping back to focus on my family and reflect on what I...\n- . Shared: Nikhil and I used to make every decision together. In retrospect, I believe that was holding the company back. As you grow, not every...",
+          "supporting_excerpt": "# Jordan D\n- Founder, CEO at Vapi (Aug 2023 to present)",
           "verified": true,
           "verification_method": "search_corroborated"
         }
       ],
-      "confidence_score": 0.8664,
+      "confidence_score": 0.8799,
       "confidence_breakdown": {
         "completeness_score": 0.8,
-        "reliability_score": 0.9475,
-        "final_score": 0.8664
+        "reliability_score": 0.9775,
+        "final_score": 0.8799
       },
       "discovered_urls": [
         "https://vapi.ai/",
@@ -358,20 +447,27 @@
         "https://vapi.ai/careers"
       ],
       "telemetry": {
-        "duration_s": 25.249,
+        "duration_s": 26.022,
         "pages_attempted": 4,
         "pages_succeeded": 4,
         "pages_deduplicated": 0,
-        "raw_html_tokens": 1366330,
-        "cleaned_markdown_tokens": 2110,
-        "token_savings_pct": 99.85,
+        "raw_html_tokens": 1366744,
+        "cleaned_markdown_tokens": 2443,
+        "token_savings_pct": 99.82,
         "llm_calls": 2,
-        "llm_provider_used": "groq",
-        "input_tokens": 5886,
-        "output_tokens": 619,
-        "estimated_cost_usd": 0.0071848,
-        "search_calls": 1,
-        "retries": 4,
+        "llm_attempts": 2,
+        "llm_failures": 0,
+        "llm_cache_hits": 0,
+        "llm_fallback_used": false,
+        "search_attempts": 2,
+        "estimated_prompt_tokens": 6733,
+        "usage_incomplete": false,
+        "llm_provider_used": "gemini",
+        "input_tokens": 6919,
+        "output_tokens": 573,
+        "estimated_cost_usd": 0.0009211,
+        "search_calls": 2,
+        "retries": 0,
         "budget_exhausted": false,
         "warnings": []
       },

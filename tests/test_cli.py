@@ -9,7 +9,9 @@ from lead_enrichment.llm import ProviderResponse
 
 def test_parse_domains_args_from_cli_and_file(tmp_path: Path) -> None:
     input_file = tmp_path / "domains.txt"
-    input_file.write_text("https://www.postman.com\nsupabase.com\n# comment\nvapi.ai\n", encoding="utf-8")
+    input_file.write_text(
+        "https://www.postman.com\nsupabase.com\n# comment\nvapi.ai\n", encoding="utf-8"
+    )
     domains = parse_domains_args([], input_file)
     assert domains == ["postman.com", "supabase.com", "vapi.ai"]
 
@@ -38,7 +40,8 @@ def test_run_batch_isolates_domain_failures_and_exports_outputs(tmp_path: Path) 
                 '"target_audience_icp": "Python engineers", '
                 '"contact_points": [{"email": "hi@goodco.ai", "label": "general", "source_url": "https://goodco.ai", "supporting_excerpt": "hi@goodco.ai"}], '
                 '"leadership": [], '
-                '"provenance": [{"field_name": "company_overview", "value_summary": "Telemetry SDKs", "source_url": "https://goodco.ai", "supporting_excerpt": "GoodCo builds telemetry SDKs for Python engineers."}]}'
+                '"provenance": [{"field_name": "company_overview", "value_summary": "Telemetry SDKs", "source_url": "https://goodco.ai", "supporting_excerpt": "GoodCo builds telemetry SDKs for Python engineers."},'
+                '{"field_name":"target_audience_icp","value_summary":"Engineers","source_url":"https://goodco.ai","supporting_excerpt":"Python engineers"}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",

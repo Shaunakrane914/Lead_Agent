@@ -18,6 +18,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install -e ".[dev]"
+          python -m playwright install --with-deps chromium
       - name: Lint with ruff
         run: ruff check src tests eval app.py
       - name: Secret and repository hygiene check
@@ -54,6 +55,7 @@ jobs:
             --quiet
           python -m eval.benchmark \
             --input /tmp/ci-replay-out/output.json \
+            --domains postman.com supabase.com vapi.ai --require-success \
             --ground-truth eval/ground_truth.json
 
   docker-build-smoke:

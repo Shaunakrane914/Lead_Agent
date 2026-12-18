@@ -2,16 +2,36 @@
 
 **Project:** Autonomous Lead Enrichment Engine  
 **Target Assignment:** SoftwareBrio — AI Engineer Intern Practical Take-Home  
-**Verification Baseline:** `63/63` tests passing (`pytest -v`), `ruff check src tests eval app.py` (`0` errors), Playwright desktop (`1440x900`) & mobile (`390x844`) UI verified, Docker non-root + healthcheck CI configured  
-**Live 3-Domain Verification (`postman.com`, `supabase.com`, `vapi.ai`, sequential `--concurrency 1`):**
-- `input_to_output_completion_rate: 1.0`, `successful_enrichment_rate: 1.0` (`3/3`), `partial_recovery_rate: 0.0`, `failure_rate: 0.0`, `unhandled_exception_rate: 0.0`
-- `weighted_benchmark_score: 0.9389` (`postman.com: 1.0000`, `supabase.com: 0.9167`, `vapi.ai: 0.9000`)
-- `avg_leadership_recall: 1.0`, `avg_leadership_precision: 1.0`, `avg_linkedin_validity: 1.0`, `avg_provenance_validity: 1.0`, `avg_contact_validity: 0.6667`
-- Mean estimated DOM token reduction: `99.31%` | Total LLM calls: `4` | Total search calls: `5` | Estimated LLM cost: `$0.02174` (excludes search API fees)
+## Verification on 18 December 2026
 
----
+The local suite passed all 94 cases, including 31 new regression cases, a Chromium test with delayed JavaScript, and the Streamlit app test. Ruff passed. Docker Desktop's Linux engine was unavailable locally. Check the [GitHub Actions run for this revision](https://github.com/Shaunakrane914/Lead_Agent/actions/workflows/ci.yml) for the Linux container build, non-root user, CLI replay and Streamlit health checks.
 
-## 1. Defects & Security Findings Discovered & Resolved
+| Evaluation | Completion | Weighted score | Leader precision | Leader recall | LinkedIn identity |
+|---|---:|---:|---:|---:|---:|
+| Previous saved sample scored by updated evaluator | 3/3 | 84.58% | 83.33% | 83.33% | 83.33% |
+| Final live run | 3/3 | 81.25% | 100% | 100% | 100% |
+| Curated offline examples | 3/3 | 89.58% | 100% | 100% | 100% |
+
+The new evaluator requires complete reference names and counts every term in each keyword list. The earlier 93.89% score used a different formula. Under the revised rules, the fresh summaries covered fewer overview and audience keywords than the saved sample. Identity coverage increased. The benchmark is a regression aid and cannot establish independent factual accuracy.
+
+The [live report](../output/output.json) contains seven verified leaders, seven LinkedIn profiles and seven addresses. Vapi had no verified email. Its abbreviated profile was resolved using a first-party event listing. Six successful model calls and six search requests took 86.97 seconds of batch time, with $0.00458 in estimated model usage and no provider failures. Replaying those exact captures reproduced the live benchmark without provider requests.
+
+### Regression checks added in this review
+
+| Failure | Correction | Test or evidence |
+|---|---|---|
+| A dropped CEO reappeared through empty search results | Search receives grounded leaders and the final merge checks the profile evidence independently | `test_hallucinated_ceo_cannot_return_through_empty_search` |
+| A company mentioned as a tool counted as an employer | Require an explicit role tied to the company and exclude activity and past positions | `test_tool_users_and_former_employees_are_not_company_leaders` |
+| An abbreviated surname earned full benchmark credit | Match full names and seek separate company evidence for abbreviated profiles | `test_name_resolution_needs_independent_evidence` |
+| A second extraction discarded better evidence | Preserve each earlier grounded value and citation when its replacement is unsupported | `test_retain_only_supported_fields_on_second_pass` |
+| Deeper links and pagination were lost | Expand the queue after every page, normalize pagination and enforce depth and count limits | `test_nested_navigation_and_pagination_are_bounded` |
+| Deduplication removed valid address-only pages | Keep source-specific metadata even when prose is removed. Match complete mailbox tokens for labels | `test_empty_and_duplicate_prose_keep_signal_sources` |
+| Empty or malformed model responses passed validation | Use a required JSON Schema, local semantic validation and bounded retries | `test_provider_contract_rejects_semantic_and_schema_errors` |
+| Failed attempts and cache hits distorted cost reporting | Track each attempt per domain, including rejected responses with known usage | `test_attempts_include_invalid_and_failed_responses`, `test_full_offline_replay_three_mandatory_domains` |
+
+Reproduce locally with `python -m pytest -q`, `ruff check src tests eval app.py` and the commands in the [README](../README.md#evaluation). The recorded [evaluation](../output/evaluation.json) uses all three expected domains. CI fails on missing or unsuccessful results.
+
+## 1. Defects## 1. Defects & Security Findings Discovered & Resolved
 
 | ID | Component | Symptom / Risk Observed | Root Cause | Fix & Regression Test |
 |---|---|---|---|---|
@@ -40,7 +60,7 @@
 | **Invalid domains** | `normalize_domain` + `validate_raw_domain_tokens` | `test_parse_combined_inputs_validates_dedups_and_blocks_ssrf`, `test_normalize_domain_rejects_unsafe_schemes` |
 | **Unsafe network targets (SSRF)** | `validate_public_url` (IPv4/IPv6/CGNAT/DNS) + Playwright `route` + `server_addr()` | `tests/test_security.py` (`5` tests) & `test_crawler_blocks_private_network_ssrf_targets` |
 | **Missing API keys** | Public Demo runs `ReplayMode.FULL`; Live Mode stays disabled if `APP_LIVE_ACCESS_KEY` or keys absent | `test_live_access_gate_and_rate_limits`, `test_full_offline_replay_three_mandatory_domains` |
-| **Provider rate limits (`429` / `503`)** | Gemini model rotation -> Groq fallback -> deterministic recovery; error scrubbing | `test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache`, `test_llm_transient_timeout_does_not_blacklist_fallback_provider`, live `output/output.json` (`3/3` recovered cleanly) |
+| **Provider rate limits (`429` / `503`)** | Gemini model rotation -> Groq fallback -> deterministic recovery; error scrubbing | `test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache`, `test_llm_transient_timeout_does_not_blacklist_fallback_provider`, mocked quota and recovery tests |
 | **Browser timeouts** | `tenacity` backoff on `PlaywrightError`/`TimeoutError`; `astream` partial-state preservation | `test_crawler_retries_playwright_native_timeout_error`, `test_graph_timeout_mid_run_preserves_partial_state_and_telemetry` |
 | **Partial extraction** | Blocked/timeout domains fall back to Tavily/DDG search & mailto emails (`partial` status) | `test_graph_blocked_homepage_routes_to_search_fallback_partial`, `test_verifier_recovers_deterministic_emails_when_llm_fails` |
 | **Incorrect provenance / role** | Cited `source_url` required + block/window name-role co-occurrence | `test_verifier_enforces_source_specific_provenance_and_role_corroboration`, `test_verifier_requires_name_and_role_cooccurrence_in_evidence` |
@@ -49,15 +69,6 @@
 
 ---
 
-## 3. Known Limitations
-- **Free-Tier API Burst Throttling:** Free-tier Gemini (`20 req/day` on `3.8-flash`) and Groq TPM ceilings can cause temporary throttling under high concurrency; `--concurrency 1` reliably mitigates TPM bursts.
-- **Sites Without Public `mailto:` Addresses:** Targets using JS webforms instead of `mailto:` links (e.g., `vapi.ai`) report `contact_points: []` by design rather than fabricating guesses.
-- **Heuristic Benchmark Score:** Keyword recall and regex identity heuristics are useful regression gates but do not replace independent human fact verification.
+## 3. Remaining limitations
 
----
-
-## 4. Release Readiness
-- **Tests & Linting:** `63/63` automated unit, security, replay, and Streamlit frontend tests pass; `ruff check src tests eval app.py` passes with `0` errors.
-- **Desktop & Mobile Browser Check:** Verified zero JS errors and clean responsive rendering at `1440x900` and `390x844`.
-- **Docker & CI Readiness:** Non-root Chromium container (`appuser`), `/_stcore/health` probe, `.dockerignore` secret exclusion, and expanded GitHub Actions CI (`test-and-lint` + `docker-build-smoke`) configured.
-- **Verdict:** **Release-ready for local execution, Docker deployment, and Streamlit Community Cloud / Cloud Run hosting (pending platform billing/account connection).**
+The live sample covers three sites on one date. JavaScript controls that do not expose links, changing page structures, provider quotas and incomplete search evidence can change future results. Review the cited source before relying on a contact or role. The QA suite exercises rate limits with mocks because the last live pass had no quota errors.

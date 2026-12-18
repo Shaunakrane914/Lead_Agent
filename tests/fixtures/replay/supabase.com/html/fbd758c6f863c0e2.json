@@ -2,7 +2,7 @@
   "url": "https://supabase.com",
   "final_url": "https://supabase.com",
   "status_code": 200,
-  "html": "<html><head><title>Supabase | Open Source Firebase Alternative</title></head><body><a href=\"/company\">Company</a><a href=\"/pricing\">Pricing</a><a href=\"/contact\">Contact</a><main><h1>Supabase</h1><p>Supabase is an open source Postgres development platform with authentication, instant APIs, and realtime subscriptions. Teams build and scale production backends rapidly.</p></main></body></html>",
+  "html": "<html><head><title>Supabase | Open Source Firebase Alternative</title></head><body><a href=\"/company\">Company</a><a href=\"/pricing\">Pricing</a><main><h1>Supabase</h1><p>Supabase is an open source Postgres development platform with authentication, instant APIs, and realtime subscriptions. Teams build and scale production backends rapidly.</p></main></body></html>",
   "error_type": null,
   "error_message": null,
   "from_cache": false,

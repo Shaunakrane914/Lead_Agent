@@ -1,0 +1,6 @@
+{
+  "url": "https://supabase.com/contact",
+  "final_url": "https://supabase.com/contact",
+  "html": "<footer><a href=\"mailto:abuse@supabase.com\">Contact</a><a href=\"mailto:security@supabase.com\">Contact</a><a href=\"mailto:privacy@supabase.com\">Contact</a></footer>",
+  "status_code": 200
+}

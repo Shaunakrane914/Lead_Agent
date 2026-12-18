@@ -3,14 +3,7 @@
     "company_name": "Postman",
     "company_overview": "Postman is an API platform for building, testing, and documenting APIs. Engineering teams collaborate across the API lifecycle.",
     "target_audience_icp": "Developers, QA engineers, and enterprise API teams",
-    "contact_points": [
-      {
-        "email": "help@postman.com",
-        "label": "support",
-        "source_url": "https://postman.com/contact",
-        "supporting_excerpt": "help@postman.com"
-      }
-    ],
+    "contact_points": [],
     "leadership": [
       {
         "name": "Abhinav Asthana",
@@ -18,6 +11,20 @@
         "linkedin_url": null,
         "source_url": "https://postman.com/company",
         "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO)"
+      },
+      {
+        "name": "Ankit Sobti",
+        "role": "Co-Founder",
+        "source_url": "https://postman.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
+      },
+      {
+        "name": "Abhijit Kane",
+        "role": "Co-Founder",
+        "source_url": "https://postman.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
       }
     ],
     "provenance": [
@@ -36,16 +43,17 @@
         "supporting_excerpt": "Postman serves developers, QA engineers, and enterprise API teams worldwide.",
         "verified": false,
         "verification_method": "pending"
+      },
+      {
+        "field_name": "leadership",
+        "value_summary": "Abhinav Asthana, Ankit Sobti, Abhijit Kane",
+        "source_url": "https://postman.com/company",
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
       }
     ]
   },
   "metrics": {
-    "provider": "gemini",
-    "model": "gemini-2.5-flash",
-    "input_tokens": 350,
-    "output_tokens": 140,
-    "estimated_cost_usd": 0.000455,
-    "retries": 0,
-    "from_cache": false
+    "provider": "fixture",
+    "model": "offline-example"
   }
 }

@@ -1,0 +1,59 @@
+{
+  "draft": {
+    "company_name": "Postman",
+    "company_overview": "Postman is an API platform for building, testing, and documenting APIs. Engineering teams collaborate across the API lifecycle.",
+    "target_audience_icp": "Developers, QA engineers, and enterprise API teams",
+    "contact_points": [],
+    "leadership": [
+      {
+        "name": "Abhinav Asthana",
+        "role": "Co-founder and CEO",
+        "linkedin_url": null,
+        "source_url": "https://postman.com/company",
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO)"
+      },
+      {
+        "name": "Ankit Sobti",
+        "role": "Co-Founder",
+        "source_url": "https://postman.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
+      },
+      {
+        "name": "Abhijit Kane",
+        "role": "Co-Founder",
+        "source_url": "https://postman.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
+      }
+    ],
+    "provenance": [
+      {
+        "field_name": "company_overview",
+        "value_summary": "API platform",
+        "source_url": "https://postman.com",
+        "supporting_excerpt": "Postman is the world leading API platform for building, testing, and documenting APIs.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "target_audience_icp",
+        "value_summary": "API teams",
+        "source_url": "https://postman.com/pricing",
+        "supporting_excerpt": "Postman serves developers, QA engineers, and enterprise API teams worldwide.",
+        "verified": false,
+        "verification_method": "pending"
+      },
+      {
+        "field_name": "leadership",
+        "value_summary": "Abhinav Asthana, Ankit Sobti, Abhijit Kane",
+        "source_url": "https://postman.com/company",
+        "supporting_excerpt": "Founded by Abhinav Asthana (Co-founder and CEO), Ankit Sobti, and Abhijit Kane."
+      }
+    ]
+  },
+  "metrics": {
+    "provider": "fixture",
+    "model": "offline-example"
+  }
+}

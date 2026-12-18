@@ -3,9 +3,8 @@ from __future__ import annotations
 import json
 import re
 from typing import Any, Literal
-from urllib.parse import urlparse, urlunparse
 
-from lead_enrichment.cleaner import CleanedPage
+from lead_enrichment.cleaner import EMAIL_RE, CleanedPage
 from lead_enrichment.llm import ExtractedIntelDraft
 from lead_enrichment.models import (
     CompanyIntelligence,
@@ -15,33 +14,26 @@ from lead_enrichment.models import (
     FieldProvenance,
     LeadershipMember,
 )
-from lead_enrichment.search import SearchSnippet
+from lead_enrichment.search import (
+    SearchSnippet,
+    abbreviated_name,
+    affiliated_role,
+    extract_profile_name_role,
+    has_executive_leader,
+    normalize_linkedin_profile_url,
+    resolve_abbreviation,
+    validate_linkedin_candidate,
+)
 
 
 def _norm_ws(text: str) -> str:
     return re.sub(r"\s+", " ", text.lower()).strip()
 
 
-def _norm_linkedin(url: str | None) -> str | None:
-    if not url:
-        return None
-    parsed = urlparse(url.strip())
-    if parsed.scheme.lower() not in ("http", "https"):
-        return None
-    host = (parsed.hostname or "").lower()
-    if host != "linkedin.com" and not host.endswith(".linkedin.com"):
-        return None
-    path_lower = parsed.path.lower()
-    if not path_lower.startswith("/in/"):
-        return None
-    handle = path_lower[4:].strip("/")
-    if not handle or "/" in handle or handle in ("dir", "pub"):
-        return None
-    return urlunparse(("https", "www.linkedin.com", f"/in/{handle}/", "", "", ""))
-
-
-def _infer_email_label(email: str) -> Literal["general", "sales", "support", "press", "security", "other"]:
-    local = email.split("@", 1)[0].lower()
+def _infer_email_label(
+    email: str,
+) -> Literal["general", "sales", "support", "press", "security", "other"]:
+    local = set(re.split(r"[.+_-]", email.split("@", 1)[0].lower()))
     if any(k in local for k in ("support", "help", "care")):
         return "support"
     if any(k in local for k in ("sales", "bizdev", "enterprise", "partners")):
@@ -64,15 +56,25 @@ def _excerpt_matches_corpus(excerpt: str, corpus_texts: list[str]) -> tuple[bool
         if norm_excerpt in text:
             return True, "exact_substring"
 
-    excerpt_words = [w for w in re.findall(r"[a-z0-9]+", norm_excerpt) if len(w) >= 2]
-    if len(excerpt_words) >= 3:
-        excerpt_set = set(excerpt_words)
-        for text in corpus_texts:
-            text_words = set(re.findall(r"[a-z0-9]+", text))
-            overlap = len(excerpt_set & text_words) / len(excerpt_set)
-            if overlap >= 0.75:
-                return True, "token_overlap"
+    words = re.findall(r"\w+", norm_excerpt)
+    if len(words) >= 4:
+        phrase = " " + " ".join(words) + " "
+        if any(phrase in " " + " ".join(re.findall(r"\w+", text)) + " " for text in corpus_texts):
+            return True, "ordered_words"
 
+    # Explicit ellipses may join ordered verbatim fragments. Bag-of-words
+    # overlap alone can validate an invented quote with inverted meaning.
+    fragments = [s.strip() for s in re.split(r"\.{3,}|…", norm_excerpt) if s.strip()]
+    if len(fragments) > 1 and all(len(s) >= 4 for s in fragments):
+        for text in corpus_texts:
+            pos = 0
+            for part in fragments:
+                pos = text.find(part, pos)
+                if pos < 0:
+                    break
+                pos += len(part)
+            else:
+                return True, "ordered_fragments"
     return False, "unverified"
 
 
@@ -84,7 +86,9 @@ def _name_in_corpus(name: str, corpus_texts: list[str]) -> bool:
     tokens = _name_tokens(name)
     if not tokens:
         return False
-    return any(all(re.search(rf"\b{re.escape(tok)}\b", text) for tok in tokens) for text in corpus_texts)
+    return any(
+        all(re.search(rf"\b{re.escape(tok)}\b", text) for tok in tokens) for text in corpus_texts
+    )
 
 
 def _json_ld_associates_name_role(
@@ -104,7 +108,9 @@ def _json_ld_associates_name_role(
             return False
 
         obj_name = str(obj.get("name", "")).lower()
-        name_hit = bool(obj_name and all(re.search(rf"\b{re.escape(tok)}\b", obj_name) for tok in tokens))
+        name_hit = bool(
+            obj_name and all(re.search(rf"\b{re.escape(tok)}\b", obj_name) for tok in tokens)
+        )
         job_parts = " ".join(
             str(obj.get(k, ""))
             for k in ("jobTitle", "roleName", "title", "description")
@@ -114,9 +120,22 @@ def _json_ld_associates_name_role(
         if name_hit and combined_role_text and _role_corroborated_in_text(role, combined_role_text):
             return True
 
-        role_keys = ("founder", "founders", "ceo", "cto", "coo", "cfo", "president", "director", "employee", "member")
+        role_keys = (
+            "founder",
+            "founders",
+            "ceo",
+            "cto",
+            "coo",
+            "cfo",
+            "president",
+            "director",
+            "employee",
+            "member",
+        )
         for key, val in obj.items():
-            next_role = f"{inherited_role} {key}".strip() if key.lower() in role_keys else inherited_role
+            next_role = (
+                f"{inherited_role} {key}".strip() if key.lower() in role_keys else inherited_role
+            )
             if _matches_person_obj(val, next_role):
                 return True
         return False
@@ -194,7 +213,9 @@ def _role_corroborated_in_text(role: str, text: str) -> bool:
         "founder": ("founder", "co-founder", "cofounder"),
     }
     for key, alts in synonyms.items():
-        if key in role_low and any(alt in text for alt in alts):
+        if re.search(rf"\b{key}\b", role_low) and any(
+            re.search(rf"\b{alt}\b", text) for alt in alts
+        ):
             return True
 
     role_tokens = [
@@ -204,7 +225,44 @@ def _role_corroborated_in_text(role: str, text: str) -> bool:
     ]
     if not role_tokens:
         return False
-    return any(re.search(rf"\b{re.escape(tok)}\b", text) for tok in role_tokens)
+    return all(re.search(rf"\b{re.escape(tok)}\b", text) for tok in role_tokens)
+
+
+def retain_grounded_fields(
+    previous: ExtractedIntelDraft | None, latest: ExtractedIntelDraft, pages: list[CleanedPage]
+) -> ExtractedIntelDraft:
+    """Keep the value and citations together if expansion loses grounded evidence."""
+    if previous is None:
+        return latest
+    by_url = {p.url.rstrip("/"): _page_text(p) for p in pages}
+    updates: dict[str, Any] = {}
+    citations = list(latest.provenance)
+    for field in ("company_overview", "target_audience_icp"):
+
+        def grounded(draft: ExtractedIntelDraft, key: str = field) -> list[FieldProvenance]:
+            return [
+                p
+                for p in draft.provenance
+                if p.field_name == key
+                and _excerpt_matches_corpus(
+                    p.supporting_excerpt, [by_url.get(p.source_url.rstrip("/"), "")]
+                )[0]
+            ]
+
+        old = grounded(previous)
+        if (
+            old
+            and getattr(previous, field)
+            and (not getattr(latest, field) or not grounded(latest))
+        ):
+            updates[field] = getattr(previous, field)
+            citations = [p for p in citations if p.field_name != field] + old
+    return latest.model_copy(update={**updates, "provenance": citations})
+
+
+def _page_text(page: CleanedPage) -> str:
+    ld = json.dumps(page.json_ld_objects, ensure_ascii=False) if page.json_ld_objects else ""
+    return _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)} {ld}")
 
 
 def verify_and_score(
@@ -226,11 +284,13 @@ def verify_and_score(
     emails_by_url: dict[str, set[str]] = {}
     all_corpus_texts: list[str] = []
     known_emails: dict[str, str] = {}
-    known_linkedin_urls: set[str] = set()
+    profiles_by_page: dict[str, set[str]] = {}
 
     for page in pages:
-        ld_blob = json.dumps(page.json_ld_objects[:5], ensure_ascii=False) if page.json_ld_objects else ""
-        page_blob = _norm_ws(f"{page.title} {page.markdown} {' '.join(page.emails)} {ld_blob}")
+        ld_blob = (
+            json.dumps(page.json_ld_objects[:5], ensure_ascii=False) if page.json_ld_objects else ""
+        )
+        page_blob = _page_text(page)
         block_chunks = [
             _norm_ws(part)
             for part in [page.title, *page.markdown.split("\n\n")]
@@ -251,9 +311,9 @@ def verify_and_score(
         for email in page.emails:
             known_emails.setdefault(email.lower(), page.url)
         for li_url in page.linkedin_urls:
-            norm_li = _norm_linkedin(li_url)
+            norm_li = normalize_linkedin_profile_url(li_url)
             if norm_li:
-                known_linkedin_urls.add(norm_li)
+                profiles_by_page.setdefault(canon_url, set()).add(norm_li)
 
     for snip in search_snippets:
         snip_blob = _norm_ws(f"{snip.title} {snip.content}")
@@ -270,9 +330,6 @@ def verify_and_score(
         chunks_by_url[snip.url] = snip_chunks
         chunks_by_url[canon_snip] = snip_chunks
         all_corpus_texts.append(snip_blob)
-        norm_li = _norm_linkedin(snip.url)
-        if norm_li:
-            known_linkedin_urls.add(norm_li)
 
     proposed_entities = 0
     verified_entities = 0
@@ -285,14 +342,15 @@ def verify_and_score(
             proposed_entities += 1
             email_lower = c.email.strip().lower()
             if email_lower in known_emails:
+                inferred = _infer_email_label(email_lower)
                 if email_lower not in seen_emails:
                     seen_emails.add(email_lower)
                     verified_contacts.append(
                         ContactPoint(
                             email=email_lower,
-                            label=c.label,
-                            source_url=c.source_url or known_emails[email_lower],
-                            supporting_excerpt=c.supporting_excerpt or email_lower,
+                            label=inferred if inferred != "other" else c.label,
+                            source_url=known_emails[email_lower],
+                            supporting_excerpt=email_lower,
                             verified=True,
                         )
                     )
@@ -320,12 +378,19 @@ def verify_and_score(
     if draft is not None:
         for m in draft.leadership:
             proposed_entities += 1
-            if not _name_in_corpus(m.name, all_corpus_texts):
+            if abbreviated_name(m.name) or not _name_in_corpus(m.name, all_corpus_texts):
                 warnings.append(f"Dropped ungrounded leader: {m.name}")
                 continue
-            norm_li = _norm_linkedin(m.linkedin_url)
+            norm_li = normalize_linkedin_profile_url(m.linkedin_url)
             kept_li: str | None = None
-            if norm_li and norm_li in known_linkedin_urls:
+            slug = re.sub(r"[^a-z0-9]", "", (norm_li or "").rstrip("/").split("/")[-1])
+            tokens = _name_tokens(m.name)
+            if (
+                norm_li
+                and norm_li in profiles_by_page.get(m.source_url.rstrip("/"), set())
+                and len(tokens) >= 2
+                and all(tok in slug for tok in tokens)
+            ):
                 kept_li = norm_li
             elif m.linkedin_url:
                 warnings.append(f"Cleared unverified LinkedIn URL for {m.name}")
@@ -359,26 +424,99 @@ def verify_and_score(
                 )
             )
 
-    for s_leader in search_leaders:
-        key = s_leader.name.strip().lower()
-        norm_li = _norm_linkedin(s_leader.linkedin_url)
-        kept_li = norm_li if (norm_li and norm_li in known_linkedin_urls) else None
-        if key in leaders_by_key:
-            idx = leaders_by_key[key]
-            if not verified_leaders[idx].linkedin_url and kept_li:
-                verified_leaders[idx] = verified_leaders[idx].model_copy(
-                    update={
-                        "linkedin_url": kept_li,
-                        "discovery_method": s_leader.discovery_method,
-                    }
+    search_evidence: list[FieldProvenance] = []
+    for candidate in search_leaders:
+        # An upstream flag or a name mentioned in unrelated text is never proof.
+        profile = normalize_linkedin_profile_url(candidate.linkedin_url)
+        snippet = next(
+            (
+                s
+                for s in search_snippets
+                if profile
+                and normalize_linkedin_profile_url(s.url) == profile
+                and validate_linkedin_candidate(
+                    s, draft.company_name if draft else None, domain, candidate.name
                 )
-        elif s_leader.verified or _name_in_corpus(s_leader.name, all_corpus_texts):
-            leaders_by_key[key] = len(verified_leaders)
-            verified_leaders.append(
-                s_leader.model_copy(update={"linkedin_url": kept_li, "verified": True})
+            ),
+            None,
+        )
+        if snippet is None:
+            warnings.append(f"Dropped unverified search leader: {candidate.name}")
+            continue
+        name, _ = extract_profile_name_role(snippet)
+        affiliation = affiliated_role(snippet, draft.company_name if draft else None, domain)
+        if affiliation is None:
+            continue
+        role, excerpt = affiliation
+        if name and name.casefold() not in excerpt.casefold():
+            # Include the verbatim profile heading for aliases whose handle is not their full name.
+            heading = next(
+                (
+                    line
+                    for line in [snippet.title, *snippet.content.splitlines()]
+                    if name.casefold() in line.casefold()
+                ),
+                None,
+            )
+            if heading:
+                excerpt = f"{heading}\n{excerpt}"
+        if not name or not profile:
+            continue
+        if abbreviated_name(name):
+            resolved = resolve_abbreviation(name, profile, domain, search_snippets)
+            if not resolved:
+                warnings.append(f"Unresolved abbreviated profile: {name}")
+                continue
+            name, source_url, name_excerpt = resolved
+            search_evidence.append(
+                FieldProvenance(
+                    field_name="leadership",
+                    value_summary=name,
+                    source_url=source_url,
+                    supporting_excerpt=name_excerpt,
+                    verified=True,
+                    verification_method="company_name_match",
+                )
+            )
+        key = name.strip().lower()
+        idx = leaders_by_key.get(key)
+        current = verified_leaders[idx] if idx is not None else None
+        if current is not None and current.verified:
+            if current.linkedin_url:
+                continue
+            verified_leaders[idx] = current.model_copy(
+                update={
+                    "linkedin_url": profile,
+                    "discovery_method": snippet.provider,
+                }
             )
         else:
-            warnings.append(f"Dropped unverified search leader: {s_leader.name}")
+            leader = LeadershipMember(
+                name=name,
+                role=role,
+                linkedin_url=profile,
+                source_url=snippet.url,
+                supporting_excerpt=excerpt,
+                discovery_method=snippet.provider,
+                verified=True,
+            )
+            if idx is None:
+                leaders_by_key[key] = len(verified_leaders)
+                verified_leaders.append(leader)
+                proposed_entities += 1
+            else:
+                verified_leaders[idx] = leader
+            verified_entities += 1
+        search_evidence.append(
+            FieldProvenance(
+                field_name="leadership",
+                value_summary=f"{name} (LinkedIn)",
+                source_url=snippet.url,
+                supporting_excerpt=excerpt,
+                verified=True,
+                verification_method="search_corroborated",
+            )
+        )
 
     # 3. Verify FieldProvenance excerpts strictly against the cited source_url
     verified_provenance: list[FieldProvenance] = []
@@ -396,10 +534,23 @@ def verify_and_score(
 
             matched, method = _excerpt_matches_corpus(item.supporting_excerpt, [cited_text])
             if not matched and item.field_name == "contact_points":
-                cited_emails = emails_by_url.get(item.source_url) or emails_by_url.get(src_key) or set()
+                cited_emails = (
+                    emails_by_url.get(item.source_url) or emails_by_url.get(src_key) or set()
+                )
                 excerpt_low = item.supporting_excerpt.lower()
-                if any(email in excerpt_low for email in cited_emails):
+                if (
+                    cited_emails
+                    and set(EMAIL_RE.findall(excerpt_low))
+                    and set(EMAIL_RE.findall(excerpt_low)) <= cited_emails
+                ):
                     matched, method = True, "verified_email_match"
+            if item.field_name == "leadership" and matched:
+                matched = any(
+                    m.verified
+                    and m.name.casefold() in item.supporting_excerpt.casefold()
+                    and m.source_url.rstrip("/") == src_key
+                    for m in verified_leaders
+                )
             if not matched:
                 method = "source_url_mismatch"
 
@@ -407,52 +558,63 @@ def verify_and_score(
                 item.model_copy(update={"verified": matched, "verification_method": method})
             )
 
-    for leader in verified_leaders:
-        if leader.discovery_method in ("tavily", "duckduckgo") and leader.linkedin_url:
-            verified_provenance.append(
-                FieldProvenance(
-                    field_name="leadership",
-                    value_summary=f"{leader.name} ({leader.role})",
-                    source_url=leader.source_url,
-                    supporting_excerpt=leader.supporting_excerpt or leader.name,
-                    verified=True,
-                    verification_method="search_corroborated",
-                )
+    verified_provenance.extend(search_evidence)
+    for contact in verified_contacts:
+        verified_provenance.append(
+            FieldProvenance(
+                field_name="contact_points",
+                value_summary=contact.email,
+                source_url=contact.source_url,
+                supporting_excerpt=contact.email,
+                verified=True,
+                verification_method="verified_email_match",
             )
+        )
 
     # 4. Deterministic Completeness vs Reliability Scoring
     company_name = draft.company_name if draft else None
     company_overview = draft.company_overview if draft else None
     target_icp = draft.target_audience_icp if draft else None
 
+    supported_fields = {p.field_name for p in verified_provenance if p.verified}
+    supported_leaders = [m for m in verified_leaders if m.verified]
     completeness = 0.0
     if company_overview and company_overview.strip():
-        completeness += 0.25
+        completeness += 0.25 if "company_overview" in supported_fields else 0.10
     if target_icp and target_icp.strip():
-        completeness += 0.25
+        completeness += 0.25 if "target_audience_icp" in supported_fields else 0.10
     if verified_contacts:
         has_primary_contact = any(
             c.label in ("general", "sales", "support", "press", "security")
             for c in verified_contacts
         )
         completeness += 0.20 if has_primary_contact else 0.12
-    if verified_leaders:
+    if supported_leaders:
         completeness += 0.10
-        has_executive = any(
-            any(
-                kw in m.role.lower()
-                for kw in ("founder", "co-founder", "cofounder", "ceo", "chief executive", "cto", "coo", "cfo", "president")
-            )
-            for m in verified_leaders
-        )
-        if has_executive:
+        if has_executive_leader(supported_leaders):
             completeness += 0.10
-        li_ratio = sum(1 for m in verified_leaders if m.linkedin_url) / len(verified_leaders)
+        li_ratio = sum(1 for m in supported_leaders if m.linkedin_url) / len(verified_leaders)
         completeness += 0.10 * li_ratio
     completeness = round(min(1.0, completeness), 4)
 
     if verified_provenance:
-        prov_ratio = sum(1 for p in verified_provenance if p.verified) / len(verified_provenance)
+        # Weight fields equally so dozens of emails cannot mask an unsupported overview.
+        groups = {p.field_name for p in verified_provenance}
+
+        def evidence_weight(p: FieldProvenance) -> float:
+            if not p.verified:
+                return 0.0
+            return {
+                "ordered_words": 0.95,
+                "ordered_fragments": 0.9,
+                "search_corroborated": 0.85,
+            }.get(p.verification_method, 1.0)
+
+        prov_ratio = sum(
+            sum(evidence_weight(p) for p in verified_provenance if p.field_name == field)
+            / sum(p.field_name == field for p in verified_provenance)
+            for field in groups
+        ) / len(groups)
     else:
         prov_ratio = 0.5 if (verified_contacts or verified_leaders) else 0.0
 
@@ -473,7 +635,13 @@ def verify_and_score(
 
     error_penalty = 0.05 if errors else 0.0
     reliability = round(
-        max(0.0, min(1.0, 0.45 * prov_ratio + 0.35 * entity_ratio + 0.20 * coverage_quality - error_penalty)),
+        max(
+            0.0,
+            min(
+                1.0,
+                0.45 * prov_ratio + 0.35 * entity_ratio + 0.20 * coverage_quality - error_penalty,
+            ),
+        ),
         4,
     )
     final_score = round(min(1.0, max(0.0, 0.55 * completeness + 0.45 * reliability)), 4)
@@ -491,6 +659,7 @@ def verify_and_score(
         and draft is not None
         and company_overview
         and target_icp
+        and {"company_overview", "target_audience_icp"} <= supported_fields
         and final_score >= 0.65
     ):
         status = "success"

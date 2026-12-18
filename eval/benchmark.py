@@ -55,6 +55,10 @@ class EvaluationSummary(BaseModel):
     total_search_calls: int = 0
     total_estimated_cost_usd: float | None = None
     provider_fallback_domains: int = 0
+    total_llm_attempts: int = 0
+    total_llm_failures: int = 0
+    total_search_attempts: int = 0
+    usage_incomplete: bool = False
     domain_results: list[DomainEvalResult] = Field(default_factory=list)
 
 
@@ -65,24 +69,26 @@ def load_ground_truth(path: Path) -> dict[str, dict[str, Any]]:
 def _keyword_recall(text: str | None, keywords: list[str]) -> float:
     if not text or not keywords:
         return 0.0
-    lowered = text.lower()
-    hits = sum(1 for kw in keywords if kw.lower() in lowered)
-    return round(min(1.0, hits / max(1, min(3, len(keywords)))), 4)
+    words = re.findall(r"[a-z0-9]+", text.casefold())
+
+    def present(phrase: str) -> bool:
+        terms = re.findall(r"[a-z0-9]+", phrase.casefold())
+        return bool(terms) and any(
+            all(
+                word == term or (len(term) >= 3 and word.startswith(term))
+                for word, term in zip(words[i:], terms, strict=False)
+            )
+            for i in range(len(words) - len(terms) + 1)
+        )
+
+    return round(sum(present(kw) for kw in keywords) / len(keywords), 4)
 
 
 def _leader_matches(extracted_name: str, known_name: str) -> bool:
-    ext = extracted_name.lower().strip()
-    kn = known_name.lower().strip()
-    if kn in ext or ext in kn:
-        return True
-    ext_parts = ext.split()
-    kn_parts = kn.split()
-    return (
-        len(ext_parts) >= 2
-        and len(kn_parts) >= 2
-        and ext_parts[0] == kn_parts[0]
-        and kn_parts[1].startswith(ext_parts[1])
-    )
+    """Require the complete reference name. An initial is an unresolved identity."""
+    ext = re.findall(r"[^\W_]+", extracted_name.casefold())
+    ref = re.findall(r"[^\W_]+", known_name.casefold())
+    return len(ref) >= 2 and ext == ref
 
 
 def validate_linkedin_identity(
@@ -91,7 +97,7 @@ def validate_linkedin_identity(
     provenance: list[FieldProvenance] | None = None,
 ) -> bool:
     """Validate LinkedIn /in/ profile URL, known-leader match, and handle/evidence identity."""
-    if not member.linkedin_url:
+    if not member.verified or not member.linkedin_url:
         return False
     parsed = urlparse(member.linkedin_url.strip())
     if parsed.scheme.lower() not in ("http", "https"):
@@ -106,7 +112,9 @@ def validate_linkedin_identity(
     if not handle or handle in ("dir", "pub", "company"):
         return False
 
-    matches_person = any(_leader_matches(member.name, k) for k in known_leaders) if known_leaders else True
+    matches_person = (
+        any(_leader_matches(member.name, k) for k in known_leaders) if known_leaders else True
+    )
     if not matches_person:
         return False
 
@@ -115,23 +123,20 @@ def validate_linkedin_identity(
     if not name_tokens or not slug_compact:
         return False
 
-    hits = [tok for tok in name_tokens if tok in slug_compact]
-    strong_slug_match = len(hits) >= min(2, len(name_tokens)) or any(len(tok) >= 4 for tok in hits)
-    if strong_slug_match:
+    if len(name_tokens) >= 2 and all(tok in slug_compact for tok in name_tokens):
         return True
 
-    # Fallback when handle is an abbreviation/alias: require verified member + corroborating excerpt/provenance
-    if not member.verified:
-        return False
-    evidence_blobs = [member.supporting_excerpt.lower()]
-    if provenance:
-        for prov in provenance:
-            if prov.field_name == "leadership" and prov.verified:
-                evidence_blobs.append(f"{prov.value_summary} {prov.supporting_excerpt}".lower())
+    # Alias handles require a matching profile URL and explicit name evidence.
+    sources = [(member.source_url, member.supporting_excerpt)]
+    sources += [
+        (p.source_url, p.supporting_excerpt)
+        for p in provenance or []
+        if p.field_name == "leadership" and p.verified
+    ]
     return any(
-        all(re.search(rf"\b{re.escape(tok)}\b", blob) for tok in name_tokens)
-        for blob in evidence_blobs
-        if blob.strip()
+        src.rstrip("/").casefold() == member.linkedin_url.rstrip("/").casefold()
+        and all(re.search(rf"\b{re.escape(tok)}\b", text.casefold()) for tok in name_tokens)
+        for src, text in sources
     )
 
 
@@ -160,17 +165,21 @@ def evaluate_results(
         icp_score = _keyword_recall(item.target_audience_icp, ref.get("icp_keywords", []))
 
         known_leaders = ref.get("known_leaders", [])
-        extracted_names = [m.name for m in item.leadership]
+        extracted_names = [m.name for m in item.leadership if m.verified]
         if known_leaders:
             recall_hits = sum(
-                1 for k in known_leaders if any(_leader_matches(name, k) for name in extracted_names)
+                1
+                for k in known_leaders
+                if any(_leader_matches(name, k) for name in extracted_names)
             )
             lead_recall = round(recall_hits / len(known_leaders), 4)
             if extracted_names:
                 prec_hits = sum(
-                    1 for name in extracted_names if any(_leader_matches(name, k) for k in known_leaders)
+                    1
+                    for name in extracted_names
+                    if any(_leader_matches(name, k) for k in known_leaders)
                 )
-                lead_precision = round(prec_hits / len(extracted_names), 4)
+                lead_precision = round(prec_hits / len(item.leadership), 4)
             else:
                 lead_precision = 0.0
         else:
@@ -236,7 +245,9 @@ def evaluate_results(
 
     n = len(domain_evals)
     total_out = len(results)
-    unique_output_domains = {normalize_domain(r.domain) for r in results if normalize_domain(r.domain)}
+    unique_output_domains = {
+        normalize_domain(r.domain) for r in results if normalize_domain(r.domain)
+    }
     if requested_domains is not None:
         unique_requested = set(deduplicate_domains(list(requested_domains)))
         completion_rate = (
@@ -301,18 +312,28 @@ def evaluate_results(
         total_llm_calls=sum(r.telemetry.llm_calls for r in matched_items),
         total_search_calls=sum(r.telemetry.search_calls for r in matched_items),
         total_estimated_cost_usd=round(sum(cost_vals), 8) if cost_vals else None,
-        provider_fallback_domains=sum(
-            1 for r in matched_items if r.telemetry.llm_provider_used == "groq"
-        ),
+        total_llm_attempts=sum(r.telemetry.llm_attempts for r in matched_items),
+        total_llm_failures=sum(r.telemetry.llm_failures for r in matched_items),
+        total_search_attempts=sum(r.telemetry.search_attempts for r in matched_items),
+        usage_incomplete=any(r.telemetry.usage_incomplete for r in matched_items),
+        provider_fallback_domains=sum(r.telemetry.llm_fallback_used for r in matched_items),
         domain_results=domain_evals,
     )
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Evaluate lead enrichment JSON output against ground truth")
+    parser = argparse.ArgumentParser(
+        description="Evaluate lead enrichment JSON output against ground truth"
+    )
     parser.add_argument("--input", type=Path, default=Path("output/output.json"))
     parser.add_argument("--ground-truth", type=Path, default=Path("eval/ground_truth.json"))
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument(
+        "--domains", nargs="+", help="Expected company domains for completion checks"
+    )
+    parser.add_argument(
+        "--require-success", action="store_true", help="Fail on missing or unsuccessful domains"
+    )
     args = parser.parse_args()
 
     report = RunReport.model_validate_json(args.input.read_text(encoding="utf-8"))
@@ -321,12 +342,17 @@ def main() -> int:
         report.results,
         gt,
         expected_input_domains=report.run_metadata.total_domains,
+        requested_domains=args.domains,
     )
     payload = summary.model_dump_json(indent=2)
     print(payload)
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(payload, encoding="utf-8")
+    if args.require_success and (
+        summary.input_to_output_completion_rate != 1.0 or summary.successful_enrichment_rate != 1.0
+    ):
+        return 1
     return 0
 
 

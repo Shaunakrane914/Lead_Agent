@@ -13,7 +13,9 @@ def test_parse_json_payload_handles_markdown_fences_and_rejects_garbage() -> Non
         "```json\n"
         '{"company_name": "Acme", "company_overview": "Acme builds APIs. For teams.", '
         '"target_audience_icp": "Backend developers", "contact_points": [], '
-        '"leadership": [], "provenance": []}\n'
+        '"leadership": [], "provenance": ['
+        '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+        '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}\n'
         "```"
     )
     draft = parse_json_payload(fenced)
@@ -23,7 +25,9 @@ def test_parse_json_payload_handles_markdown_fences_and_rejects_garbage() -> Non
     with_backticks = (
         '{"company_name": "Acme", "company_overview": "Acme builds ```curl``` APIs. For teams.", '
         '"target_audience_icp": "Backend developers", "contact_points": [], '
-        '"leadership": [], "provenance": []}'
+        '"leadership": [], "provenance": ['
+        '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+        '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}'
     )
     draft_bt = parse_json_payload(with_backticks)
     assert "```curl```" in (draft_bt.company_overview or "")
@@ -72,7 +76,9 @@ def test_llm_falls_back_from_gemini_to_groq_keeps_none_tokens_and_replays_cache(
             raw_text=(
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. Teams ship faster.", '
                 '"target_audience_icp": "Platform engineers", "contact_points": [], '
-                '"leadership": [], "provenance": []}'
+                '"leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}'
             ),
             provider="groq",
             model="llama-3.3-70b-versatile",
@@ -132,7 +138,9 @@ def test_llm_rotates_gemini_fallback_models_on_503(tmp_path: Path) -> None:
             raw_text=(
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
                 '"target_audience_icp": "Developers", "contact_points": [], '
-                '"leadership": [], "provenance": []}'
+                '"leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}'
             ),
             provider="gemini",
             model=model_name,
@@ -140,7 +148,9 @@ def test_llm_rotates_gemini_fallback_models_on_503(tmp_path: Path) -> None:
             output_tokens=50,
         )
 
-    page = clean_html("https://acme.ai", "<html><body><main><p>Acme builds APIs.</p></main></body></html>")
+    page = clean_html(
+        "https://acme.ai", "<html><body><main><p>Acme builds APIs.</p></main></body></html>"
+    )
     settings = Settings(
         _env_file=None,
         gemini_api_key="fake-gem",
@@ -158,7 +168,9 @@ def test_llm_rotates_gemini_fallback_models_on_503(tmp_path: Path) -> None:
 def test_llm_remembers_404_or_503_model_across_calls_in_same_client(tmp_path: Path) -> None:
     tried_models: list[str] = []
 
-    async def failing_then_working(sys_p: str, usr_p: str, model_name: str = "") -> ProviderResponse:
+    async def failing_then_working(
+        sys_p: str, usr_p: str, model_name: str = ""
+    ) -> ProviderResponse:
         tried_models.append(model_name)
         if model_name == "gemini-3.7-flash":
             raise RuntimeError("404 NOT_FOUND")
@@ -166,7 +178,9 @@ def test_llm_remembers_404_or_503_model_across_calls_in_same_client(tmp_path: Pa
             raw_text=(
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
                 '"target_audience_icp": "Developers", "contact_points": [], '
-                '"leadership": [], "provenance": []}'
+                '"leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}'
             ),
             provider="gemini",
             model=model_name,
@@ -175,7 +189,9 @@ def test_llm_remembers_404_or_503_model_across_calls_in_same_client(tmp_path: Pa
         )
 
     p1 = clean_html("https://acme.ai", "<html><body><main><p>Page 1.</p></main></body></html>")
-    p2 = clean_html("https://acme.ai/about", "<html><body><main><p>Page 2.</p></main></body></html>")
+    p2 = clean_html(
+        "https://acme.ai/about", "<html><body><main><p>Page 2.</p></main></body></html>"
+    )
     settings = Settings(
         _env_file=None,
         gemini_api_key="fake-gem",
@@ -202,9 +218,11 @@ def test_llm_transient_timeout_does_not_blacklist_fallback_provider(tmp_path: Pa
             raise TimeoutError()
         return ProviderResponse(
             raw_text=(
-                '{"company_name": "Acme", "company_overview": "Acme builds APIs.", '
+                '{"company_name": "Acme", "company_overview": "Acme builds APIs. Teams collaborate.", '
                 '"target_audience_icp": "Developers", "contact_points": [], '
-                '"leadership": [], "provenance": []}'
+                '"leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs."},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"For developers."}]}'
             ),
             provider="groq",
             model="qwen/qwen3.8-27b",

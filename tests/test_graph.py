@@ -41,7 +41,9 @@ def test_graph_blocked_homepage_routes_to_search_fallback_partial(tmp_path: Path
                 '{"company_name": "Acme AI", '
                 '"company_overview": "Acme AI builds workflow APIs. It serves engineers.", '
                 '"target_audience_icp": "Engineering teams", '
-                '"contact_points": [], "leadership": [], "provenance": []}'
+                '"contact_points": [], "leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds"},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"engineering teams"}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",
@@ -135,7 +137,9 @@ def test_graph_conditional_targeted_expansion_and_linkedin_enrichment(tmp_path: 
                 status_code=200,
                 html="<html><body><main><p>Founded by Alice Chen (CEO) and Bob Patel (CTO).</p></main></body></html>",
             )
-        return CrawlPageResult(url=url, final_url=url, status_code=404, html="", error_type="not_found")
+        return CrawlPageResult(
+            url=url, final_url=url, status_code=404, html="", error_type="not_found"
+        )
 
     async def gemini_mock(sys_p: str, usr_p: str) -> ProviderResponse:
         if "Alice Chen" in usr_p:
@@ -164,7 +168,8 @@ def test_graph_conditional_targeted_expansion_and_linkedin_enrichment(tmp_path: 
                 '"contact_points": [{"email": "hello@acme.ai", "label": "general", "source_url": "https://acme.ai/contact", "supporting_excerpt": "hello@acme.ai"}], '
                 '"leadership": [], '
                 '"provenance": ['
-                '{"field_name": "company_overview", "value_summary": "API testing", "source_url": "https://acme.ai", "supporting_excerpt": "Acme AI automates API testing for developers."}'
+                '{"field_name": "company_overview", "value_summary": "API testing", "source_url": "https://acme.ai", "supporting_excerpt": "Acme AI automates API testing for developers."},'
+                '{"field_name":"target_audience_icp","value_summary":"Engineers","source_url":"https://acme.ai/pricing","supporting_excerpt":"Built for DevOps and QA engineers at startups."}'
                 "]}"
             ),
             provider="gemini",
@@ -218,7 +223,9 @@ def test_graph_budget_exhaustion_stops_gracefully(tmp_path: Path) -> None:
         return ProviderResponse(
             raw_text=(
                 '{"company_name": "Acme", "company_overview": "Acme builds tools. For devs.", '
-                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], "provenance": []}'
+                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds"},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"engineering teams"}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",
@@ -257,7 +264,8 @@ def test_graph_timeout_mid_run_preserves_partial_state_and_telemetry(tmp_path: P
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. For engineers.", '
                 '"target_audience_icp": "Engineers", "contact_points": [], "leadership": [], '
                 '"provenance": [{"field_name": "company_overview", "value_summary": "APIs", '
-                '"source_url": "https://acme.ai", "supporting_excerpt": "Acme builds APIs for engineers."}]}'
+                '"source_url": "https://acme.ai", "supporting_excerpt": "Acme builds APIs for engineers."},'
+                '{"field_name":"target_audience_icp","value_summary":"Engineers","source_url":"https://acme.ai","supporting_excerpt":"Acme builds APIs for engineers."}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",
@@ -303,7 +311,9 @@ def test_graph_page_and_search_budget_exhaustion_sets_flag(tmp_path: Path) -> No
         return ProviderResponse(
             raw_text=(
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
-                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], "provenance": []}'
+                '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], "provenance": ['
+                '{"field_name":"company_overview","value_summary":"API tools","source_url":"https://acme.ai","supporting_excerpt":"Acme builds"},'
+                '{"field_name":"target_audience_icp","value_summary":"Developers","source_url":"https://acme.ai","supporting_excerpt":"engineering teams"}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",
@@ -351,7 +361,8 @@ def test_graph_falls_back_to_www_when_apex_network_fails(tmp_path: Path) -> None
                 '{"company_name": "Acme", "company_overview": "Acme builds APIs. Fast.", '
                 '"target_audience_icp": "Developers", "contact_points": [], "leadership": [], '
                 '"provenance": [{"field_name": "company_overview", "value_summary": "APIs", '
-                '"source_url": "https://www.acme.ai", "supporting_excerpt": "Acme builds APIs for developers."}]}'
+                '"source_url": "https://www.acme.ai", "supporting_excerpt": "Acme builds APIs for developers."},'
+                '{"field_name":"target_audience_icp","value_summary":"Engineers","source_url":"https://www.acme.ai","supporting_excerpt":"Acme builds APIs for developers."}]}'
             ),
             provider="gemini",
             model="gemini-2.5-flash",

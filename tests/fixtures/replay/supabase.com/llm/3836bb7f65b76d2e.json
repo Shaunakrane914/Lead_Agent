@@ -3,14 +3,7 @@
     "company_name": "Supabase",
     "company_overview": "Supabase is an open source Postgres development platform with auth and instant APIs. Teams build scalable backend applications rapidly.",
     "target_audience_icp": "Application developers, startups, and engineering teams",
-    "contact_points": [
-      {
-        "email": "support@supabase.io",
-        "label": "support",
-        "source_url": "https://supabase.com/contact",
-        "supporting_excerpt": "support@supabase.io"
-      }
-    ],
+    "contact_points": [],
     "leadership": [
       {
         "name": "Paul Copplestone",
@@ -18,6 +11,13 @@
         "linkedin_url": null,
         "source_url": "https://supabase.com/company",
         "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder)"
+      },
+      {
+        "name": "Ant Wilson",
+        "role": "CTO & Co-Founder",
+        "source_url": "https://supabase.com/company",
+        "linkedin_url": null,
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder) and Ant Wilson (CTO & Co-Founder)."
       }
     ],
     "provenance": [
@@ -36,16 +36,17 @@
         "supporting_excerpt": "Built for application developers, startups, and engineering teams building Postgres apps.",
         "verified": false,
         "verification_method": "pending"
+      },
+      {
+        "field_name": "leadership",
+        "value_summary": "Paul Copplestone, Ant Wilson",
+        "source_url": "https://supabase.com/company",
+        "supporting_excerpt": "Led by Paul Copplestone (CEO & Co-Founder) and Ant Wilson (CTO & Co-Founder)."
       }
     ]
   },
   "metrics": {
-    "provider": "gemini",
-    "model": "gemini-2.5-flash",
-    "input_tokens": 350,
-    "output_tokens": 140,
-    "estimated_cost_usd": 0.000455,
-    "retries": 0,
-    "from_cache": false
+    "provider": "fixture",
+    "model": "offline-example"
   }
 }

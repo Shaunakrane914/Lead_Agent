@@ -43,6 +43,14 @@ def test_full_offline_replay_three_mandatory_domains(tmp_path: Path) -> None:
         assert any(p.verified for p in item.provenance)
         assert item.telemetry.token_savings_pct > 0.0
 
+    assert report.run_metadata.total_llm_attempts == 0
+    assert report.run_metadata.total_search_attempts == 0
+    assert report.run_metadata.total_llm_cache_hits == 5
+    assert report.run_metadata.total_estimated_cost_usd is None
+    assert [len(item.leadership) for item in report.results] == [3, 2, 2]
+    assert [len(item.contact_points) for item in report.results] == [2, 3, 0]
+    assert all(m.verified and m.linkedin_url for r in report.results for m in r.leadership)
+    assert all(not r.errors and not r.telemetry.warnings for r in report.results)
     assert (out_dir / "output.json").exists()
     assert (out_dir / "output.csv").exists()
     assert (out_dir / "report.html").exists()

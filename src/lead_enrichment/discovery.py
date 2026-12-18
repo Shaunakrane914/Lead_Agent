@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from urllib.parse import urljoin, urlparse, urlunparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 from pydantic import BaseModel, Field
@@ -88,6 +88,7 @@ class LinkCandidate(BaseModel):
     anchor_text: str = ""
     categories: list[str] = Field(default_factory=list)
     score: float = 0.0
+    depth: int = 1
 
 
 def _canonicalize_url(raw_url: str) -> str:
@@ -95,7 +96,16 @@ def _canonicalize_url(raw_url: str) -> str:
     path = parsed.path or "/"
     if path != "/" and path.endswith("/"):
         path = path.rstrip("/")
-    return urlunparse((parsed.scheme.lower(), parsed.netloc.lower(), path, "", "", ""))
+    # Keep navigational parameters only. Strip fragments and tracking IDs.
+    params = [
+        (k, v)
+        for k, v in parse_qsl(parsed.query)
+        if k.lower() in {"page", "p", "offset", "start", "cursor", "after", "paged", "page_number"}
+        and 0 < len(v) <= 256
+    ]
+    return urlunparse(
+        (parsed.scheme.lower(), parsed.netloc.lower(), path, "", urlencode(sorted(params)), "")
+    )
 
 
 def extract_internal_candidates(base_url: str, html: str) -> list[LinkCandidate]:
@@ -108,12 +118,17 @@ def extract_internal_candidates(base_url: str, html: str) -> list[LinkCandidate]
     best_by_url: dict[str, LinkCandidate] = {}
     base_canon = _canonicalize_url(base_url)
 
-    for anchor in soup.find_all("a", href=True):
+    for anchor in soup.select("a[href], link[rel~=next][href]"):
         href = str(anchor["href"]).strip()
         if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
             continue
-        joined = urljoin(base_url, href)
-        parsed = urlparse(joined)
+        try:
+            joined = urljoin(base_url, href)
+            parsed = urlparse(joined)
+            if parsed.username or parsed.password or parsed.port not in (None, 80, 443):
+                continue
+        except ValueError:
+            continue
         if parsed.scheme not in ("http", "https"):
             continue
         if normalize_domain(parsed.netloc) != base_host:
@@ -154,6 +169,16 @@ def extract_internal_candidates(base_url: str, html: str) -> list[LinkCandidate]
         elif score == 0.0 and depth <= 2:
             score = 1.0
 
+        if "next" in anchor.get("rel", []) or (parsed.query and urlparse(canon).query):
+            if not categories:
+                categories = [
+                    cat
+                    for cat, rules in CATEGORY_KEYWORDS.items()
+                    if any(
+                        k.startswith("/") and k in urlparse(base_url).path.lower() for k, _ in rules
+                    )
+                ]
+            score = max(score, 8.0)
         candidate = LinkCandidate(
             url=canon,
             anchor_text=anchor_text[:120],
@@ -166,6 +191,30 @@ def extract_internal_candidates(base_url: str, html: str) -> list[LinkCandidate]
 
     ranked = sorted(best_by_url.values(), key=lambda c: (-c.score, len(c.url), c.url))
     return ranked
+
+
+def expand_frontier(
+    candidates: list[LinkCandidate],
+    parent_url: str,
+    final_url: str,
+    html: str,
+    domain: str,
+    max_depth: int,
+) -> list[LinkCandidate]:
+    """Merge same-site child links, keeping the shortest known route and best score."""
+    depth = next((c.depth for c in candidates if c.url == parent_url), 1)
+    if depth >= max_depth or normalize_domain(final_url) != normalize_domain(domain):
+        return candidates
+    merged = {c.url: c for c in candidates}
+    for child in extract_internal_candidates(final_url, html):
+        old = merged.get(child.url)
+        child.depth = depth + 1
+        if old:
+            child.depth = min(child.depth, old.depth)
+            child.score = max(child.score, old.score)
+            child.categories = sorted(set(child.categories + old.categories))
+        merged[child.url] = child
+    return list(merged.values())
 
 
 def select_initial_targets(candidates: list[LinkCandidate], max_links: int = 3) -> list[str]:
